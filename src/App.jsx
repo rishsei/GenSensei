@@ -4,6 +4,7 @@
  * Enka UID sync (via /api/enka proxy), friend share links (#share=...), and modal routing.
  */
 import React, { useEffect, useState } from "react";
+import { Analytics } from "@vercel/analytics/react";
 import Sidebar from "./components/Sidebar.jsx";
 import EncounterAdvisor from "./components/EncounterAdvisor.jsx";
 import FarmingPlanner from "./components/FarmingPlanner.jsx";
@@ -625,6 +626,7 @@ export default function App() {
           />
         )}
       </div>
+      <Analytics />
     </>
   );
 }
