@@ -17,6 +17,7 @@ import {
   X,
   Flame,
   Plus,
+  HelpCircle,
 } from "lucide-react";
 
 export default function Sidebar({
@@ -296,18 +297,33 @@ export default function Sidebar({
         )}
 
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-          <span style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--gold)", fontWeight: 600 }}>
+          <span style={{ display: "flex", alignItems: "center", gap: 5, color: "var(--gold)", fontWeight: 600 }}>
             <Database size={12} />
-            <span>Game Database</span>
+            <span>Game DB</span>
           </span>
-          <button
-            className="btn btn-sm"
-            style={{ padding: "2px 7px", fontSize: 10.5 }}
-            title="Share GenSensei link or roster snapshot with friends"
-            onClick={() => onOpenShare?.()}
-          >
-            <Share2 size={10} /> Share
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            <button
+              type="button"
+              className={`btn btn-sm ${activeTab === "guide" ? "btn-primary" : ""}`}
+              style={{ padding: "2px 6px", fontSize: 10.5 }}
+              title="Open detailed How to Use & Import Guide"
+              onClick={() => {
+                setActiveTab("guide");
+                setMobileMenuOpen(false);
+              }}
+            >
+              <HelpCircle size={10} /> Guide
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ padding: "2px 6px", fontSize: 10.5 }}
+              title="Share GenSensei link or roster snapshot with friends"
+              onClick={() => onOpenShare?.()}
+            >
+              <Share2 size={10} /> Share
+            </button>
+          </div>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "3px 10px", fontSize: 10.5 }}>
           <div className="sidebar-stat-row" style={{ gap: 4 }}>

@@ -15,6 +15,7 @@ import ArtifactsArchive from "./components/ArtifactsArchive.jsx";
 import ReferenceDatabase from "./components/ReferenceDatabase.jsx";
 import CharacterModal from "./components/CharacterModal.jsx";
 import ShareModal from "./components/ShareModal.jsx";
+import HowToUsePage, { WelcomeHowToModal } from "./components/HowToUsePage.jsx";
 import { CelestiaBackdrop } from "./components/CelestiaDecor.jsx";
 import {
   decodeShareToken,
@@ -46,6 +47,14 @@ export default function App() {
   const [modalTab, setModalTab] = useState("mybuild");
   const [sharedCharOverride, setSharedCharOverride] = useState(null);
   const [shareModal, setShareModal] = useState(null);
+  const [showWelcomePrompt, setShowWelcomePrompt] = useState(() => {
+    try {
+      const hasShareHash = typeof window !== "undefined" && window.location.hash.includes("share=");
+      return !hasShareHash && !localStorage.getItem("gensensei_seen_howto");
+    } catch {
+      return false;
+    }
+  });
   const [themeId, setThemeId] = useState(() => localStorage.getItem("gensensei_ui_theme") || localStorage.getItem("celestia_ui_theme") || "liyue");
   const [colorMode, setColorMode] = useState(() => localStorage.getItem("gensensei_color_mode") || localStorage.getItem("celestia_color_mode") || "dark");
 
@@ -157,6 +166,7 @@ export default function App() {
         try {
           localStorage.removeItem("gensensei_collapsed_map");
           localStorage.removeItem("celestia_collapsed_map");
+          localStorage.removeItem("gensensei_seen_howto");
         } catch {
           // Ignore storage error
         }
@@ -424,8 +434,36 @@ export default function App() {
                 onOpenInSandbox={openTeamInSandbox}
               />
             )}
+            {activeTab === "guide" && (
+              <HowToUsePage
+                onNavigate={(tabId) => setActiveTab(tabId)}
+                onOpenShare={openShareRoster}
+              />
+            )}
           </div>
         </main>
+
+        {showWelcomePrompt && !shareModal && !modalChar && (
+          <WelcomeHowToModal
+            onAccept={() => {
+              try {
+                localStorage.setItem("gensensei_seen_howto", "opened");
+              } catch {
+                // Ignore storage error
+              }
+              setShowWelcomePrompt(false);
+              setActiveTab("guide");
+            }}
+            onDismiss={() => {
+              try {
+                localStorage.setItem("gensensei_seen_howto", "dismissed");
+              } catch {
+                // Ignore storage error
+              }
+              setShowWelcomePrompt(false);
+            }}
+          />
+        )}
 
         {modalChar && (
           <CharacterModal
