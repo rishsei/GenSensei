@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { ModalPortal, CompanionSticker } from "./CelestiaDecor.jsx";
 
-const GOOD_EXPORTER_URL = "https://chromewebstore.google.com/detail/genshin-good-exporter/";
+const GOOD_EXPORTER_URL = "https://chromewebstore.google.com/detail/genshin-good-exporter/pfnmohecpdblhkbhioocgpldafafnpgc";
 const HOYOLAB_CHRONICLES_URL = "https://act.hoyolab.com/app/community-game-records-sea/index.html?gid=2#/ys";
 
 export function WelcomeHowToModal({ onAccept, onDismiss }) {
