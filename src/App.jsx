@@ -15,6 +15,7 @@ import ArtifactsArchive from "./components/ArtifactsArchive.jsx";
 import ReferenceDatabase from "./components/ReferenceDatabase.jsx";
 import CharacterModal from "./components/CharacterModal.jsx";
 import ShareModal from "./components/ShareModal.jsx";
+import CloudLoginModal from "./components/CloudLoginModal.jsx";
 import HowToUsePage, { WelcomeHowToModal, DonateModal, CreditsModal } from "./components/HowToUsePage.jsx";
 import LoadingScreen from "./components/LoadingScreen.jsx";
 import { CelestiaBackdrop } from "./components/CelestiaDecor.jsx";
@@ -31,6 +32,9 @@ import {
   selectProfile,
   createProfile,
   deleteProfile,
+  getCloudSession,
+  clearCloudSession,
+  pullCloudProfileClient,
 } from "./engine/storageAdapter.js";
 
 export default function App() {
@@ -50,6 +54,8 @@ export default function App() {
   const [shareModal, setShareModal] = useState(null);
   const [showDonateModal, setShowDonateModal] = useState(false);
   const [showCreditsModal, setShowCreditsModal] = useState(false);
+  const [cloudSession, setCloudSession] = useState(() => getCloudSession());
+  const [showCloudModal, setShowCloudModal] = useState(false);
   const [showWelcomePrompt, setShowWelcomePrompt] = useState(() => {
     try {
       const hasShareHash = typeof window !== "undefined" && window.location.hash.includes("share=");
@@ -97,6 +103,18 @@ export default function App() {
   }, [activeTab]);
 
   useEffect(() => {
+    const onCloudSyncEvent = (ev) => {
+      const detail = ev?.detail || {};
+      setCloudSession(detail.session ?? getCloudSession());
+      if (detail.ok) {
+        setSavingState("Cloud Synced");
+      }
+    };
+    window.addEventListener("gensensei:cloud-synced", onCloudSyncEvent);
+    return () => window.removeEventListener("gensensei:cloud-synced", onCloudSyncEvent);
+  }, []);
+
+  useEffect(() => {
     loadAppBootstrap()
       .then(({ mode, gameData: gd, userProfile: ud, profileState: ps }) => {
         setStorageMode(mode);
@@ -104,6 +122,23 @@ export default function App() {
         setUserProfile(ud);
         if (ps) setProfileState(ps);
         setLoading(false);
+
+        if (getCloudSession()?.token) {
+          pullCloudProfileClient({ applyToLocal: false })
+            .then(async (res) => {
+              const cloudTs = res.updatedAt || res.userProfile?.updatedAt || "";
+              const localTs = ud?.updatedAt || "";
+              if (res.userProfile && (!localTs || cloudTs > localTs)) {
+                const synced = await saveUserProfile(res.userProfile, { skipCloud: true });
+                setUserProfile(synced);
+                setSavingState("Cloud Synced");
+              }
+              if (res.session) setCloudSession(res.session);
+            })
+            .catch(() => {
+              setCloudSession(getCloudSession());
+            });
+        }
       })
       .catch((err) => {
         setError(err.message);
@@ -352,6 +387,8 @@ export default function App() {
           onCreateProfile={handleCreateProfile}
           onDeleteProfile={handleDeleteProfile}
           savingState={savingState}
+          cloudSession={cloudSession}
+          onOpenCloudLogin={() => setShowCloudModal(true)}
           onOpenShare={openShareRoster}
           onOpenDonate={() => setShowDonateModal(true)}
           onOpenCredits={() => setShowCreditsModal(true)}
@@ -468,6 +505,31 @@ export default function App() {
             onClose={() => setShowCreditsModal(false)}
             onOpenGuide={() => setActiveTab("guide")}
             onOpenDonate={() => setShowDonateModal(true)}
+          />
+        )}
+
+        {showCloudModal && (
+          <CloudLoginModal
+            userProfile={userProfile}
+            cloudSession={cloudSession}
+            onSignedIn={(res) => {
+              setCloudSession(res.session);
+              if (res.userProfile) setUserProfile(res.userProfile);
+              if (res.profileState) setProfileState(res.profileState);
+              setSavingState("Cloud Synced");
+            }}
+            onProfilePulled={(res) => {
+              if (res.session) setCloudSession(res.session);
+              if (res.userProfile) setUserProfile(res.userProfile);
+              if (res.profileState) setProfileState(res.profileState);
+              setSavingState("Cloud Synced");
+            }}
+            onSignedOut={() => {
+              clearCloudSession();
+              setCloudSession(null);
+              setSavingState("Signed Out");
+            }}
+            onClose={() => setShowCloudModal(false)}
           />
         )}
 

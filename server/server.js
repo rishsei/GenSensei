@@ -12,11 +12,19 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { fetchEnkaUidPayload } from "./enkaUpstream.js";
+import {
+  getCloudStatus,
+  registerCloudAccount,
+  loginCloudAccount,
+  getCloudProfile,
+  saveCloudProfile,
+} from "./cloudStore.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(__dirname, "..");
 const DIST_DIR = path.join(APP_ROOT, "dist");
 const PUBLIC_DIR = path.join(APP_ROOT, "public");
+const CLOUD_LOCAL_DIR = path.join(APP_ROOT, ".local-cloud");
 
 function parseCliArgs(argv) {
   let port = process.env.PORT !== undefined ? Number(process.env.PORT) : 3000;
@@ -58,6 +66,29 @@ function sendJson(res, status, data) {
     "Cache-Control": "no-store",
   });
   res.end(body);
+}
+
+async function readJsonBody(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 2.2 * 1024 * 1024) {
+      const err = new Error("Request body exceeds 2 MB limit");
+      err.status = 413;
+      throw err;
+    }
+    chunks.push(chunk);
+  }
+  const raw = Buffer.concat(chunks).toString("utf8").trim();
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw);
+  } catch {
+    const err = new Error("Invalid JSON request body");
+    err.status = 400;
+    throw err;
+  }
 }
 
 function serveStaticFile(req, res, filePath, cacheControl) {
@@ -120,6 +151,46 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (pathname === "/api/cloud-auth") {
+    const cloudOpts = { localDir: CLOUD_LOCAL_DIR };
+    if (req.method === "GET" && url.searchParams.get("ping") === "1") {
+      return sendJson(res, 200, getCloudStatus(cloudOpts));
+    }
+    if (req.method !== "POST") {
+      return sendJson(res, 405, { error: "Method not allowed" });
+    }
+    try {
+      const body = await readJsonBody(req);
+      const action = String(body.action || "").toLowerCase();
+      if (action === "register") {
+        return sendJson(res, 200, await registerCloudAccount(body, cloudOpts));
+      }
+      if (action === "login") {
+        return sendJson(res, 200, await loginCloudAccount(body, cloudOpts));
+      }
+      return sendJson(res, 400, { error: "Unsupported action. Use register or login." });
+    } catch (err) {
+      return sendJson(res, err.status || 400, { error: err.message, code: err.code });
+    }
+  }
+
+  if (pathname === "/api/cloud-profile") {
+    const cloudOpts = { localDir: CLOUD_LOCAL_DIR };
+    const authHeader = req.headers.authorization || "";
+    try {
+      if (req.method === "GET") {
+        return sendJson(res, 200, await getCloudProfile(authHeader, cloudOpts));
+      }
+      if (req.method === "PUT" || req.method === "POST") {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, await saveCloudProfile(authHeader, body?.profile || body, cloudOpts));
+      }
+      return sendJson(res, 405, { error: "Method not allowed" });
+    } catch (err) {
+      return sendJson(res, err.status || 400, { error: err.message, code: err.code });
+    }
+  }
+
   const relPath = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
   const isNoStore =
     relPath === "index.html" ||
@@ -130,6 +201,8 @@ const server = http.createServer(async (req, res) => {
     ? "no-cache"
     : relPath.startsWith("assets/")
     ? "public, max-age=31536000, immutable"
+    : relPath.startsWith("images/")
+    ? "public, max-age=2592000, stale-while-revalidate=86400"
     : "public, max-age=86400";
 
   for (const baseDir of [DIST_DIR, PUBLIC_DIR]) {

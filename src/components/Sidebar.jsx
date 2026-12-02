@@ -19,6 +19,7 @@ import {
   Plus,
   HelpCircle,
   Heart,
+  Cloud,
 } from "lucide-react";
 
 export default function Sidebar({
@@ -31,6 +32,8 @@ export default function Sidebar({
   onCreateProfile,
   onDeleteProfile,
   savingState,
+  cloudSession,
+  onOpenCloudLogin,
   onOpenShare,
   onOpenDonate,
   onOpenCredits,
@@ -155,20 +158,27 @@ export default function Sidebar({
           </div>
         </div>
 
-      <div className="atmosphere-bar" aria-label="Theme and Light/Dark mode">
-        <div className="theme-swatches" role="group" aria-label="Region Backdrop">
-          {CELESTIA_THEMES.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className={`theme-swatch-btn ${themeId === t.id ? "active" : ""}`}
-              onClick={() => setThemeId?.(t.id)}
-              title={`Theme: ${t.fullName}`}
-            >
-              <span className="theme-dot" style={{ background: t.swatch }} />
-              {themeId === t.id && <span>{t.label}</span>}
-            </button>
-          ))}
+      <div className="atmosphere-bar" aria-label="Region theme and Light/Dark mode">
+        <div className="region-picker-wrap">
+          <span
+            className="theme-dot"
+            style={{
+              background: (CELESTIA_THEMES.find((t) => t.id === themeId) || CELESTIA_THEMES[0]).swatch,
+            }}
+          />
+          <select
+            className="region-select"
+            aria-label="Region Backdrop"
+            title="Choose Genshin Region Theme"
+            value={themeId}
+            onChange={(e) => setThemeId?.(e.target.value)}
+          >
+            {CELESTIA_THEMES.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
+          </select>
         </div>
         <button
           type="button"
@@ -227,9 +237,29 @@ export default function Sidebar({
           <div style={{ paddingBottom: 8, marginBottom: 6, borderBottom: "1px solid var(--border)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 4, marginBottom: 4 }}>
               <span style={{ fontSize: 10.5, fontWeight: 700, color: "var(--gold)", textTransform: "uppercase", letterSpacing: 0.4 }}>
-                Account Profile
+                Profile
               </span>
-              <div style={{ display: "flex", gap: 4 }}>
+              <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${cloudSession?.token ? "btn-primary" : ""}`}
+                  style={{
+                    padding: "1px 6px",
+                    fontSize: 10,
+                    maxWidth: 96,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                  onClick={() => onOpenCloudLogin?.()}
+                  title={
+                    cloudSession?.token
+                      ? `Signed in as @${cloudSession.username} — click to sync or manage Cloud Account`
+                      : "Sign in or create Username + PIN to save & restore across Incognito or devices"
+                  }
+                >
+                  <Cloud size={10} /> {cloudSession?.token ? `@${cloudSession.username}` : "Sign In"}
+                </button>
                 <button
                   type="button"
                   className="btn btn-sm"

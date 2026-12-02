@@ -7,4 +7,5 @@
 scrapers/__pycache__/
 .vercel/
 .netlify/
+.local-cloud/
 .DS_Store

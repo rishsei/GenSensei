@@ -45,6 +45,7 @@ const IDB_STORE = "kv";
 const PROFILE_KEY = "user_profile";
 const PROFILES_REG_KEY = "profiles_registry";
 const BACKUPS_KEY = "backups";
+const CLOUD_SESSION_KEY = "gensensei_cloud_session";
 
 let enkaProxyAvailable = false;
 let activeBrowserProfileId = "default";
@@ -285,7 +286,7 @@ export async function loadAppBootstrap() {
   return { mode: hasProxy ? "web-proxy" : "browser", gameData, userProfile, profileState };
 }
 
-export async function saveUserProfile(profile, { forceBackup = false, reason = "auto" } = {}) {
+export async function saveUserProfile(profile, { forceBackup = false, reason = "auto", skipCloud = false } = {}) {
   const payload = normalizeProfileShape({
     ...profile,
     updatedAt: new Date().toISOString(),
@@ -294,6 +295,9 @@ export async function saveUserProfile(profile, { forceBackup = false, reason = "
     await createProfileSnapshot(reason, payload);
   }
   await idbSet(idbProfileKey(), payload);
+  if (!skipCloud && getCloudSession()?.token) {
+    scheduleAutoCloudPush(payload);
+  }
   return payload;
 }
 
@@ -302,6 +306,9 @@ export async function resetUserProfile(scope = "all") {
   await createProfileSnapshot("pre-reset", current);
   const next = applyScopedReset(current, scope);
   await idbSet(idbProfileKey(), next);
+  if (getCloudSession()?.token) {
+    scheduleAutoCloudPush(next);
+  }
   return { resetScope: scope, backupCreated: true, userProfile: next };
 }
 
@@ -379,6 +386,9 @@ export async function restoreProfileSnapshot(name) {
   await createProfileSnapshot("pre-restore", cur);
   const next = normalizeProfileShape(found.payload);
   await idbSet(idbProfileKey(), next);
+  if (getCloudSession()?.token) {
+    scheduleAutoCloudPush(next);
+  }
   return {
     restored: name,
     userProfile: next,
@@ -520,4 +530,239 @@ export function mergeUserProfiles(existingProfile, incomingProfile) {
 
 function alkaProxySet() {
   enkaProxyAvailable = true;
+}
+
+export function getCloudSession() {
+  try {
+    const raw = localStorage.getItem(CLOUD_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && parsed.token && parsed.username ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setCloudSession(session) {
+  try {
+    if (!session) {
+      localStorage.removeItem(CLOUD_SESSION_KEY);
+      return null;
+    }
+    const clean = {
+      username: String(session.username || "").trim().toLowerCase(),
+      token: String(session.token || ""),
+      updatedAt: session.updatedAt || null,
+      provider: session.provider || "cloud",
+    };
+    localStorage.setItem(CLOUD_SESSION_KEY, JSON.stringify(clean));
+    return clean;
+  } catch {
+    return session || null;
+  }
+}
+
+let autoCloudPushTimer = null;
+
+export function clearAutoCloudPush() {
+  if (autoCloudPushTimer) {
+    clearTimeout(autoCloudPushTimer);
+    autoCloudPushTimer = null;
+  }
+}
+
+export function scheduleAutoCloudPush(profile) {
+  clearAutoCloudPush();
+  if (typeof window === "undefined" || !getCloudSession()?.token) return;
+  autoCloudPushTimer = setTimeout(async () => {
+    autoCloudPushTimer = null;
+    try {
+      const res = await pushCloudProfileClient(profile);
+      window.dispatchEvent(new CustomEvent("gensensei:cloud-synced", { detail: { ok: true, session: res.session } }));
+    } catch (err) {
+      window.dispatchEvent(
+        new CustomEvent("gensensei:cloud-synced", { detail: { ok: false, error: err.message, session: getCloudSession() } })
+      );
+    }
+  }, 700);
+}
+
+export function clearCloudSession() {
+  clearAutoCloudPush();
+  try {
+    localStorage.removeItem(CLOUD_SESSION_KEY);
+  } catch {
+    // Ignore storage error
+  }
+  return null;
+}
+
+export function hasMeaningfulProfileData(profile) {
+  const p = profile || {};
+  const hasChars = Object.values(p.ownedCharacters || {}).some((c) => Boolean(c?.owned));
+  return Boolean(
+    hasChars ||
+      (p.whitelist && p.whitelist.length > 0) ||
+      (p.blacklist && p.blacklist.length > 0) ||
+      (p.wishlist && p.wishlist.length > 0) ||
+      (p.savedTeams && p.savedTeams.length > 0)
+  );
+}
+
+export async function probeCloudStatus() {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2000);
+  try {
+    const res = await fetch("/api/cloud-auth?ping=1", { cache: "no-store", signal: controller.signal });
+    const data = await res.json().catch(() => null);
+    if (res.ok && data) return data;
+  } catch {
+    // Ignore network / static host
+  } finally {
+    clearTimeout(timer);
+  }
+  return { ok: false, configured: false, provider: "none" };
+}
+
+export async function registerCloudAccountClient({ username, pin, includeLocal = true }) {
+  const localProfile = normalizeProfileShape((await idbGet(idbProfileKey())) || DEFAULT_USER_PROFILE);
+  const initialProfile = includeLocal
+    ? localProfile
+    : normalizeProfileShape({ ...DEFAULT_USER_PROFILE, updatedAt: new Date().toISOString() });
+
+  const resp = await fetch("/api/cloud-auth", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+    body: JSON.stringify({
+      action: "register",
+      username,
+      pin,
+      initialProfile,
+    }),
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    throw new Error(data.error || `Registration failed (HTTP ${resp.status})`);
+  }
+
+  const normalized = normalizeProfileShape(data.profile || initialProfile);
+  await idbSet(idbProfileKey(), normalized);
+  const session = setCloudSession({
+    username: data.username,
+    token: data.token,
+    updatedAt: data.updatedAt,
+    provider: data.provider,
+  });
+  const profileState = await listProfiles();
+  return { session, userProfile: normalized, profileState };
+}
+
+export async function loginCloudAccountClient({ username, pin, mergeLocal = false }) {
+  const resp = await fetch("/api/cloud-auth", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+    body: JSON.stringify({
+      action: "login",
+      username,
+      pin,
+    }),
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    throw new Error(data.error || `Sign in failed (HTTP ${resp.status})`);
+  }
+
+  const localProfile = normalizeProfileShape((await idbGet(idbProfileKey())) || DEFAULT_USER_PROFILE);
+  if (hasMeaningfulProfileData(localProfile)) {
+    await createProfileSnapshot("pre-cloud-signin", localProfile);
+  }
+
+  const cloudProfile = normalizeProfileShape(data.profile || DEFAULT_USER_PROFILE);
+  let nextProfile = cloudProfile;
+  let updatedAt = data.updatedAt || cloudProfile.updatedAt || new Date().toISOString();
+
+  if (mergeLocal && hasMeaningfulProfileData(localProfile)) {
+    nextProfile = mergeUserProfiles(cloudProfile, localProfile).merged;
+  }
+
+  await idbSet(idbProfileKey(), nextProfile);
+  const session = setCloudSession({
+    username: data.username,
+    token: data.token,
+    updatedAt,
+    provider: data.provider,
+  });
+
+  if (mergeLocal && hasMeaningfulProfileData(localProfile)) {
+    const pushed = await pushCloudProfileClient(nextProfile);
+    updatedAt = pushed.updatedAt || updatedAt;
+  }
+
+  const profileState = await listProfiles();
+  return { session: getCloudSession() || session, userProfile: nextProfile, profileState };
+}
+
+export async function pushCloudProfileClient(profileOverride = null) {
+  const session = getCloudSession();
+  if (!session?.token) throw new Error("Not signed in to a cloud account.");
+  const payload = normalizeProfileShape(profileOverride || (await idbGet(idbProfileKey())) || DEFAULT_USER_PROFILE);
+
+  const resp = await fetch("/api/cloud-profile", {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${session.token}`,
+    },
+    cache: "no-store",
+    body: JSON.stringify({ profile: payload }),
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (resp.status === 401) {
+    clearCloudSession();
+    throw new Error(data.error || "Session expired. Please sign in again.");
+  }
+  if (!resp.ok) {
+    throw new Error(data.error || `Cloud sync upload failed (HTTP ${resp.status})`);
+  }
+  const updatedSession = setCloudSession({
+    ...session,
+    updatedAt: data.updatedAt || new Date().toISOString(),
+    provider: data.provider || session.provider,
+  });
+  return { ...data, session: updatedSession };
+}
+
+export async function pullCloudProfileClient({ applyToLocal = true } = {}) {
+  const session = getCloudSession();
+  if (!session?.token) throw new Error("Not signed in to a cloud account.");
+
+  const resp = await fetch("/api/cloud-profile", {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${session.token}`,
+    },
+    cache: "no-store",
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (resp.status === 401) {
+    clearCloudSession();
+    throw new Error(data.error || "Session expired. Please sign in again.");
+  }
+  if (!resp.ok) {
+    throw new Error(data.error || `Cloud sync download failed (HTTP ${resp.status})`);
+  }
+
+  const cloudProfile = normalizeProfileShape(data.profile || DEFAULT_USER_PROFILE);
+  if (applyToLocal) {
+    await idbSet(idbProfileKey(), cloudProfile);
+  }
+  const updatedSession = setCloudSession({
+    ...session,
+    updatedAt: data.updatedAt || cloudProfile.updatedAt || session.updatedAt,
+    provider: data.provider || session.provider,
+  });
+  const profileState = await listProfiles();
+  return { session: updatedSession, userProfile: cloudProfile, profileState, updatedAt: data.updatedAt };
 }

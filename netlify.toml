@@ -9,6 +9,16 @@
   status = 200
 
 [[redirects]]
+  from = "/api/cloud-auth"
+  to = "/.netlify/functions/cloud-auth"
+  status = 200
+
+[[redirects]]
+  from = "/api/cloud-profile"
+  to = "/.netlify/functions/cloud-profile"
+  status = 200
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

@@ -1,4 +1,4 @@
-const CACHE_NAME = "gensensei-shell-v1";
+const CACHE_NAME = "gensensei-shell-v2";
 const SHELL_URLS = ["/", "/manifest.webmanifest", "/images/celestia-emblem.png"];
 
 self.addEventListener("install", (event) => {
@@ -33,9 +33,15 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(request)
       .then((response) => {
+        const contentLength = Number(response.headers.get("content-length") || 0);
+        const isHeavyImage =
+          /_splash\./i.test(url.pathname) ||
+          url.pathname.startsWith("/images/infographics/") ||
+          contentLength > 300000;
         if (
           response &&
           response.ok &&
+          !isHeavyImage &&
           (request.mode === "navigate" ||
             /\.(js|css|png|jpg|jpeg|webp|svg|webmanifest)$/i.test(url.pathname))
         ) {

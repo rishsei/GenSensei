@@ -4,5 +4,6 @@ data
 .git
 .vercel
 .netlify
+.local-cloud
 scrapers/__pycache__
 *.log

@@ -26,7 +26,12 @@ npm run dev
 *(Optional: run `npm start` in another terminal to test `/api/enka` locally via Vite's `/api` proxy.)*
 
 ## Deploy Online & Share With Friends
-Note: `public/data/game_data.json` (~11.8 MB) and `public/images/` (~282 MB across 1,552 files, max 2.8 MB per image) fit cleanly within all major static/edge limits.
+Note: `public/data/game_data.json` (~12 MB) and `public/images/` (~110 MB across 1,693 compressed WebP/SVG/PNG assets) fit cleanly within all major static/edge limits.
+
+### Optional Cloud Save Login (Username + PIN on Vercel)
+Visitors automatically save locally in IndexedDB, **or** can click **Sign In** in the sidebar to save their Roster, Whitelist, Blacklist, and Wishlist under a personal **Username + PIN** across Incognito sessions & devices (`/api/cloud-auth` + `/api/cloud-profile`):
+- **Vercel:** Connect an **Upstash Redis / Vercel KV** store in *Vercel Project -> Storage -> Connect Store* (`KV_REST_API_URL` and `KV_REST_API_TOKEN` are injected automatically — optional `GENSENSEI_AUTH_SECRET` supported).
+- **Local / Self-hosted (`npm start`):** Cloud accounts work immediately out of the box using `.local-cloud/` storage (gitignored).
 
 1. **Cloudflare Pages (Recommended — Unlimited Free Bandwidth + `/api/enka`):**
    - Push this folder to GitHub, connect to Cloudflare Pages.

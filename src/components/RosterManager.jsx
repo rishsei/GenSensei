@@ -524,7 +524,7 @@ export default function RosterManager({
       </div>
 
       <div className="grid-cards">
-        {filtered.slice(0, visibleCount).map(({ ch, entry, ev, tierInfo }) => {
+        {filtered.slice(0, visibleCount).map(({ ch, entry, ev, tierInfo }, idx) => {
           const isOwned = Boolean(entry?.owned);
           const weaponName = entry?.weaponId ? gameData.weapons?.[entry.weaponId]?.name : null;
           const artName = entry?.artifactSetId ? gameData.artifacts?.[entry.artifactSetId]?.name : null;
@@ -542,6 +542,9 @@ export default function RosterManager({
                 <img
                   src={ch.portraitUrl || ch.game8IconUrl}
                   alt={ch.name}
+                  loading={idx < 18 ? "eager" : "lazy"}
+                  decoding="async"
+                  fetchPriority={idx < 12 ? "high" : "auto"}
                   className={`avatar rarity-${ch.rarity || 5}`}
                 />
                 <div style={{ flex: 1, minWidth: 0 }}>

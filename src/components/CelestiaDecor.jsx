@@ -1,10 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import celestiaBg from "../assets/celestia-bg.jpg";
-import themeLiyue from "../assets/theme-liyue.jpg";
-import themeInazuma from "../assets/theme-inazuma.jpg";
-import themeFontaine from "../assets/theme-fontaine.jpg";
 import celestiaEmblem from "../assets/celestia-emblem.png";
 import celestiaSticker from "../assets/sticker-celestia.png";
 
@@ -12,31 +8,87 @@ export { celestiaEmblem, celestiaSticker };
 
 export const CELESTIA_THEMES = [
   {
-    id: "liyue",
-    label: "Liyue",
-    fullName: "Liyue Lanterns",
-    image: themeLiyue,
-    swatch: "linear-gradient(135deg, #0d9488 0%, #f59e0b 100%)",
+    id: "mondstadt",
+    label: "Mondstadt",
+    fullName: "Mondstadt — City of Freedom",
+    image: "/images/regions/mondstadt.webp",
+    swatch: "linear-gradient(135deg, #2dd4bf 0%, #6ee7b7 100%)",
   },
   {
-    id: "fontaine",
-    label: "Fontaine",
-    fullName: "Fontaine Waters",
-    image: themeFontaine,
-    swatch: "linear-gradient(135deg, #0284c7 0%, #fbbf24 100%)",
+    id: "liyue",
+    label: "Liyue",
+    fullName: "Liyue — Harbor of Stone",
+    image: "/images/regions/liyue.webp",
+    swatch: "linear-gradient(135deg, #0d9488 0%, #f59e0b 100%)",
   },
   {
     id: "inazuma",
     label: "Inazuma",
-    fullName: "Narukami Sakura",
-    image: themeInazuma,
+    fullName: "Inazuma — Narukami Sakura",
+    image: "/images/regions/inazuma.webp",
     swatch: "linear-gradient(135deg, #7e22ce 0%, #f472b6 100%)",
+  },
+  {
+    id: "sumeru",
+    label: "Sumeru",
+    fullName: "Sumeru — Land of Wisdom",
+    image: "/images/regions/sumeru.webp",
+    swatch: "linear-gradient(135deg, #16a34a 0%, #a3e635 100%)",
+  },
+  {
+    id: "fontaine",
+    label: "Fontaine",
+    fullName: "Fontaine — Court of Waters",
+    image: "/images/regions/fontaine.webp",
+    swatch: "linear-gradient(135deg, #0284c7 0%, #fbbf24 100%)",
+  },
+  {
+    id: "natlan",
+    label: "Natlan",
+    fullName: "Natlan — Stadium of Sacred Flame",
+    image: "/images/regions/natlan.webp",
+    swatch: "linear-gradient(135deg, #ea580c 0%, #facc15 100%)",
+  },
+  {
+    id: "nod-krai",
+    label: "Nod-Krai",
+    fullName: "Nod-Krai — Northern Frontier",
+    image: "/images/regions/nod-krai.webp",
+    swatch: "linear-gradient(135deg, #4f46e5 0%, #38bdf8 100%)",
+  },
+  {
+    id: "snezhnaya",
+    label: "Snezhnaya",
+    fullName: "Snezhnaya — Frozen Heartland",
+    image: "/images/regions/snezhnaya.webp",
+    swatch: "linear-gradient(135deg, #60a5fa 0%, #e0f2fe 100%)",
+  },
+  {
+    id: "dragonspine",
+    label: "Dragonspine",
+    fullName: "Dragonspine — Frostbound Peak",
+    image: "/images/regions/dragonspine.webp",
+    swatch: "linear-gradient(135deg, #38bdf8 0%, #bae6fd 100%)",
+  },
+  {
+    id: "chasm",
+    label: "The Chasm",
+    fullName: "The Chasm — Cinnabar Cliffs",
+    image: "/images/regions/chasm.webp",
+    swatch: "linear-gradient(135deg, #b45309 0%, #fb923c 100%)",
+  },
+  {
+    id: "enkanomiya",
+    label: "Enkanomiya",
+    fullName: "Enkanomiya — Dainichi Mikoshi",
+    image: "/images/regions/enkanomiya.webp",
+    swatch: "linear-gradient(135deg, #312e81 0%, #7dd3fc 100%)",
   },
   {
     id: "celestia",
     label: "Celestia",
-    fullName: "Celestia Sanctum",
-    image: celestiaBg,
+    fullName: "Celestia — Floating Citadel",
+    image: "/images/regions/celestia.webp",
     swatch: "linear-gradient(135deg, #1d356b 0%, #e6b86a 100%)",
   },
 ];
@@ -335,13 +387,38 @@ export function ModalPortal({ children }) {
 }
 
 export function CharSplashBackdrop({ character }) {
-  const src = character?.splashUrl || character?.game8IconUrl;
+  const src = character?.cardSplashUrl || character?.splashUrl || character?.game8IconUrl;
+  const imgRef = useRef(null);
+  const [shouldLoad, setShouldLoad] = useState(
+    () => typeof window === "undefined" || typeof IntersectionObserver === "undefined"
+  );
+
+  useEffect(() => {
+    if (shouldLoad) return;
+    const node = imgRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setShouldLoad(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "140px" }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [shouldLoad]);
+
   if (!src) return null;
   return (
     <img
-      src={src}
+      ref={imgRef}
+      src={shouldLoad ? src : undefined}
       alt=""
       loading="lazy"
+      decoding="async"
+      fetchPriority="low"
       aria-hidden="true"
       className="char-card-splash-bg"
       onError={(e) => {
