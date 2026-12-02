@@ -16,7 +16,7 @@ import ReferenceDatabase from "./components/ReferenceDatabase.jsx";
 import CharacterModal from "./components/CharacterModal.jsx";
 import ShareModal from "./components/ShareModal.jsx";
 import CloudLoginModal from "./components/CloudLoginModal.jsx";
-import HowToUsePage, { WelcomeHowToModal, DonateModal, CreditsModal } from "./components/HowToUsePage.jsx";
+import HowToUsePage, { WelcomeHowToModal, CreditsModal } from "./components/HowToUsePage.jsx";
 import LoadingScreen from "./components/LoadingScreen.jsx";
 import { CelestiaBackdrop } from "./components/CelestiaDecor.jsx";
 import {
@@ -54,7 +54,6 @@ export default function App() {
   const [modalTab, setModalTab] = useState("mybuild");
   const [sharedCharOverride, setSharedCharOverride] = useState(null);
   const [shareModal, setShareModal] = useState(null);
-  const [showDonateModal, setShowDonateModal] = useState(false);
   const [showCreditsModal, setShowCreditsModal] = useState(false);
   const [cloudSession, setCloudSession] = useState(() => getCloudSession());
   const [showCloudModal, setShowCloudModal] = useState(false);
@@ -401,7 +400,6 @@ export default function App() {
           cloudSession={cloudSession}
           onOpenCloudLogin={() => setShowCloudModal(true)}
           onOpenShare={openShareRoster}
-          onOpenDonate={() => setShowDonateModal(true)}
           onOpenCredits={() => setShowCreditsModal(true)}
           onResetData={handleResetData}
           themeId={themeId}
@@ -502,21 +500,15 @@ export default function App() {
               <HowToUsePage
                 onNavigate={(tabId) => setActiveTab(tabId)}
                 onOpenShare={openShareRoster}
-                onOpenDonate={() => setShowDonateModal(true)}
               />
             )}
           </div>
         </main>
 
-        {showDonateModal && (
-          <DonateModal onClose={() => setShowDonateModal(false)} />
-        )}
-
         {showCreditsModal && (
           <CreditsModal
             onClose={() => setShowCreditsModal(false)}
             onOpenGuide={() => setActiveTab("guide")}
-            onOpenDonate={() => setShowDonateModal(true)}
           />
         )}
 

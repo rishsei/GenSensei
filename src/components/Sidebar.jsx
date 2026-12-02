@@ -18,7 +18,6 @@ import {
   Flame,
   Plus,
   HelpCircle,
-  Heart,
   Cloud,
 } from "lucide-react";
 
@@ -35,7 +34,6 @@ export default function Sidebar({
   cloudSession,
   onOpenCloudLogin,
   onOpenShare,
-  onOpenDonate,
   onOpenCredits,
   onResetData,
   themeId,
@@ -378,7 +376,7 @@ export default function Sidebar({
           <button
             type="button"
             className="btn btn-sm"
-            style={{ justifyContent: "center", padding: "3px 6px", fontSize: 10, whiteSpace: "nowrap" }}
+            style={{ flex: 1, justifyContent: "center", padding: "3px 6px", fontSize: 10, whiteSpace: "nowrap" }}
             title="View Credits & Reference Sources"
             onClick={() => {
               setMobileMenuOpen(false);
@@ -386,18 +384,6 @@ export default function Sidebar({
             }}
           >
             <BookOpen size={10} /> Credits
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
-            style={{ justifyContent: "center", padding: "3px 6px", fontSize: 10, borderColor: "var(--border-gold)", color: "var(--gold)", whiteSpace: "nowrap" }}
-            onClick={() => {
-              setMobileMenuOpen(false);
-              onOpenDonate?.();
-            }}
-            title="Support GenSensei via UPI (rishsei@ybl)"
-          >
-            <Heart size={10} /> Donate
           </button>
         </div>
         <div style={{ paddingTop: 4, borderTop: "1px solid var(--border)", fontSize: 10.5, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>

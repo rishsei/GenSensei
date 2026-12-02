@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   HelpCircle,
   RefreshCw,
@@ -13,93 +13,12 @@ import {
   CheckCircle2,
   AlertTriangle,
   BookOpen,
-  Copy,
-  Check,
-  Smartphone,
   X,
 } from "lucide-react";
 import { ModalPortal, CompanionSticker } from "./CelestiaDecor.jsx";
 
 const GOOD_EXPORTER_URL = "https://chromewebstore.google.com/detail/genshin-good-exporter/pfnmohecpdblhkbhioocgpldafafnpgc";
 const HOYOLAB_CHRONICLES_URL = "https://act.hoyolab.com/app/community-game-records-sea/index.html?gid=2#/ys";
-export const DONATE_UPI_ID = "rishsei@ybl";
-const DONATE_UPI_URI = `upi://pay?pa=${encodeURIComponent(DONATE_UPI_ID)}&pn=GenSensei&cu=INR`;
-
-export function DonateModal({ onClose }) {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopyUpi = async () => {
-    try {
-      await navigator.clipboard.writeText(DONATE_UPI_ID);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Selection fallback on input click
-    }
-  };
-
-  return (
-    <ModalPortal>
-      <div className="modal-backdrop" onClick={onClose}>
-        <div
-          className="modal-box"
-          style={{ maxWidth: 440, borderColor: "var(--border-gold)" }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 10 }}>
-            <h3 style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, color: "var(--gold)" }}>
-              <Heart size={18} />
-              <span>Support GenSensei</span>
-            </h3>
-            <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Close">
-              <X size={15} />
-            </button>
-          </div>
-
-          <p className="muted" style={{ fontSize: 13, marginTop: 0, lineHeight: 1.5 }}>
-            GenSensei is free, ad-free, and built for sharing builds and rotation calcs with friends. If you find it helpful, any small tip helps keep everything updated!
-          </p>
-
-          <div
-            style={{
-              padding: 12,
-              borderRadius: 10,
-              background: "var(--bg-elev)",
-              border: "1px solid var(--border-gold)",
-              display: "flex",
-              flexDirection: "column",
-              gap: 8,
-            }}
-          >
-            <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--gold)", textTransform: "uppercase", letterSpacing: 0.4 }}>
-              UPI ID (India · GPay / PhonePe / Paytm / BHIM)
-            </div>
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <input
-                className="input num"
-                readOnly
-                value={DONATE_UPI_ID}
-                onFocus={(e) => e.target.select()}
-                style={{ flex: 1, fontWeight: 700, fontSize: 14, color: "var(--gold)" }}
-              />
-              <button type="button" className="btn btn-sm btn-primary" onClick={handleCopyUpi}>
-                {copied ? <Check size={13} /> : <Copy size={13} />}
-                <span>{copied ? "Copied!" : "Copy UPI"}</span>
-              </button>
-            </div>
-          </div>
-
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 14 }}>
-            <a href={DONATE_UPI_URI} className="btn btn-sm">
-              <Smartphone size={13} /> Open UPI App
-            </a>
-            <button type="button" className="btn btn-sm" onClick={onClose}>Close</button>
-          </div>
-        </div>
-      </div>
-    </ModalPortal>
-  );
-}
 
 function CreditsContent() {
   return (
@@ -124,7 +43,7 @@ function CreditsContent() {
   );
 }
 
-export function CreditsModal({ onClose, onOpenGuide, onOpenDonate }) {
+export function CreditsModal({ onClose, onOpenGuide }) {
   return (
     <ModalPortal>
       <div className="modal-backdrop" onClick={onClose}>
@@ -154,19 +73,6 @@ export function CreditsModal({ onClose, onOpenGuide, onOpenDonate }) {
                 }}
               >
                 <HelpCircle size={13} /> How to Use
-              </button>
-            )}
-            {onOpenDonate && (
-              <button
-                type="button"
-                className="btn btn-sm"
-                style={{ borderColor: "var(--border-gold)", color: "var(--gold)" }}
-                onClick={() => {
-                  onClose();
-                  onOpenDonate();
-                }}
-              >
-                <Heart size={13} /> Donate
               </button>
             )}
             <button type="button" className="btn btn-sm btn-primary" onClick={onClose}>Close</button>
@@ -220,7 +126,7 @@ export function WelcomeHowToModal({ onAccept, onDismiss }) {
   );
 }
 
-export default function HowToUsePage({ onNavigate, onOpenShare, onOpenDonate }) {
+export default function HowToUsePage({ onNavigate, onOpenShare }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div className="page-header">
@@ -430,38 +336,13 @@ export default function HowToUsePage({ onNavigate, onOpenShare, onOpenDonate }) 
         </div>
       </div>
 
-      {/* Credits, References & Support */}
+      {/* Credits & References */}
       <div className="card">
         <h3 style={{ margin: "0 0 10px", display: "flex", alignItems: "center", gap: 8, color: "var(--gold)" }}>
           <BookOpen size={17} />
           <span>Credits, Data References &amp; Disclaimer</span>
         </h3>
         <CreditsContent />
-
-        <div
-          style={{
-            marginTop: 14,
-            paddingTop: 12,
-            borderTop: "1px solid var(--border)",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: 10,
-          }}
-        >
-          <div>
-            <strong style={{ fontSize: 13.5, color: "var(--gold)" }}>Enjoying GenSensei?</strong>
-            <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
-              Support development &amp; hosting via UPI ID: <code className="num" style={{ color: "var(--gold)" }}>{DONATE_UPI_ID}</code>
-            </div>
-          </div>
-          {onOpenDonate && (
-            <button type="button" className="btn btn-sm btn-primary" onClick={onOpenDonate}>
-              <Heart size={13} /> Donate via UPI ({DONATE_UPI_ID})
-            </button>
-          )}
-        </div>
       </div>
     </div>
   );
