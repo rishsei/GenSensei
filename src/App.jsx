@@ -16,6 +16,7 @@ import ReferenceDatabase from "./components/ReferenceDatabase.jsx";
 import CharacterModal from "./components/CharacterModal.jsx";
 import ShareModal from "./components/ShareModal.jsx";
 import HowToUsePage, { WelcomeHowToModal, DonateModal, CreditsModal } from "./components/HowToUsePage.jsx";
+import LoadingScreen from "./components/LoadingScreen.jsx";
 import { CelestiaBackdrop } from "./components/CelestiaDecor.jsx";
 import {
   decodeShareToken,
@@ -326,11 +327,7 @@ export default function App() {
   };
 
   if (loading) {
-    return (
-      <div style={{ padding: 48, textAlign: "center", color: "var(--gold)" }}>
-        Loading GenSensei database &amp; local browser vault...
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   if (error || !gameData || !userProfile) {

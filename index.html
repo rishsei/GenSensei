@@ -17,9 +17,69 @@
     <link rel="icon" type="image/png" href="/images/celestia-emblem.png" />
     <link rel="apple-touch-icon" href="/images/celestia-emblem.png" />
     <title>GenSensei — Genshin Build, DPS &amp; Encounter Advisor</title>
+    <script>
+      try {
+        var m = localStorage.getItem("gensensei_color_mode") || localStorage.getItem("celestia_color_mode");
+        if (m === "light") document.documentElement.dataset.mode = "light";
+      } catch (e) {}
+    </script>
+    <style>
+      .gs-preboot {
+        position: fixed; inset: 0; display: grid; place-items: center; padding: 24px 18px;
+        background: radial-gradient(circle at 50% 34%, rgba(30, 44, 78, 0.92) 0%, #0b0e14 68%);
+        color: #edf2ff; font-family: system-ui, -apple-system, sans-serif; text-align: center;
+      }
+      html[data-mode="light"] .gs-preboot {
+        background: radial-gradient(circle at 50% 34%, #fff8eb 0%, #efe4cf 72%);
+        color: #1c2438;
+      }
+      .gs-preboot-inner { display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 560px; }
+      .gs-preboot-title {
+        margin: 0; font-family: Georgia, serif; font-size: clamp(1.32rem, 3.2vw, 1.95rem);
+        font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: #f1d78f;
+      }
+      html[data-mode="light"] .gs-preboot-title { color: #8b5a10; }
+      .gs-preboot-row { display: flex; gap: 14px; align-items: center; justify-content: center; flex-wrap: nowrap; }
+      .gs-preboot-row img { width: 38px; height: 38px; opacity: 0.72; animation: gsPulse 1.8s infinite ease-in-out; }
+      .gs-preboot-status { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; }
+      .gs-preboot-tip {
+        display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
+        padding: 9px 16px; border-radius: 999px; background: rgba(16, 23, 39, 0.78);
+        border: 1px solid rgba(214, 178, 94, 0.35); font-size: 13px; color: #dcefff;
+      }
+      html[data-mode="light"] .gs-preboot-tip { background: rgba(255, 251, 242, 0.92); color: #16324f; }
+      .gs-preboot-badge {
+        font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+        padding: 2px 8px; border-radius: 999px; background: rgba(214, 178, 94, 0.16); color: #f1d78f;
+      }
+      html[data-mode="light"] .gs-preboot-badge { color: #8b5a10; }
+      @keyframes gsPulse { 0%, 100% { opacity: 0.35; transform: scale(0.95); } 50% { opacity: 1; transform: scale(1.1); } }
+      @media (max-width: 560px) { .gs-preboot-row { gap: 9px; } .gs-preboot-row img { width: 31px; height: 31px; } }
+    </style>
   </head>
   <body style="margin:0;background:#0b0e14;color:#e8edf5">
-    <div id="root"></div>
+    <div id="root">
+      <div class="gs-preboot">
+        <div class="gs-preboot-inner">
+          <img src="/images/celestia-emblem.png" alt="" width="54" height="54" />
+          <h1 class="gs-preboot-title">Ascending to Celestia</h1>
+          <div class="gs-preboot-row" aria-hidden="true">
+            <img src="/images/elements/pyro.svg" alt="" style="animation-delay:0s" />
+            <img src="/images/elements/hydro.svg" alt="" style="animation-delay:0.2s" />
+            <img src="/images/elements/anemo.svg" alt="" style="animation-delay:0.4s" />
+            <img src="/images/elements/electro.svg" alt="" style="animation-delay:0.6s" />
+            <img src="/images/elements/dendro.svg" alt="" style="animation-delay:0.8s" />
+            <img src="/images/elements/cryo.svg" alt="" style="animation-delay:1s" />
+            <img src="/images/elements/geo.svg" alt="" style="animation-delay:1.2s" />
+          </div>
+          <div class="gs-preboot-status">Loading GenSensei...</div>
+          <div class="gs-preboot-tip">
+            <span class="gs-preboot-badge">Did you know?</span>
+            <span>Furina is the best Girl!</span>
+          </div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -972,6 +972,301 @@
   50% { transform: translateY(-4px) rotate(1.5deg); }
 }
 
+/* Genshin 7-Nation Celestia Loading Splash */
+.gensensei-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  padding: 24px 18px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 34%, rgba(30, 44, 78, 0.92) 0%, #0b0e14 68%);
+  color: #edf2ff;
+}
+
+:root[data-mode="light"] .gensensei-loader {
+  background: radial-gradient(circle at 50% 34%, #fff8eb 0%, #efe4cf 72%);
+  color: #1c2438;
+}
+
+.gensensei-loader-aura {
+  position: absolute;
+  width: min(680px, 110vw);
+  height: min(680px, 110vw);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(214, 178, 94, 0.14) 0%, rgba(76, 194, 241, 0.06) 38%, transparent 70%);
+  filter: blur(22px);
+  pointer-events: none;
+  animation: loaderAuraPulse 4s ease-in-out infinite;
+}
+
+.gensensei-loader-core {
+  position: relative;
+  z-index: 1;
+  width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  animation: celestiaTabEnter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.gensensei-loader-crest {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 2px;
+}
+
+.gensensei-loader-ring {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.gensensei-loader-ring.outer {
+  inset: 0;
+  border: 1px dashed rgba(214, 178, 94, 0.52);
+  animation: orbitSpinSlow 24s linear infinite;
+}
+
+.gensensei-loader-ring.inner {
+  inset: 8px;
+  border: 1px solid rgba(241, 215, 143, 0.25);
+  border-top-color: rgba(241, 215, 143, 0.85);
+  animation: orbitSpinReverse 6s linear infinite;
+}
+
+.gensensei-loader-emblem {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 14px rgba(214, 178, 94, 0.48));
+}
+
+.gensensei-loader-title {
+  margin: 0;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: clamp(1.32rem, 3.2vw, 1.95rem);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  background: linear-gradient(90deg, #e7c979 0%, #fff6dc 45%, #7cd4e8 75%, #e7c979 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: titleShimmer 4.2s linear infinite;
+}
+
+:root[data-mode="light"] .gensensei-loader-title {
+  background: linear-gradient(90deg, #7c520d 0%, #b5791c 48%, #0284c7 80%, #7c520d 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.gensensei-nations-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 4px;
+}
+
+.gensensei-nation-slot {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+}
+
+.gensensei-nation-base,
+.gensensei-nation-lit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.gensensei-nation-base {
+  filter: grayscale(1) brightness(0.55);
+  opacity: 0.34;
+}
+
+:root[data-mode="light"] .gensensei-nation-base {
+  filter: grayscale(1) brightness(0.35);
+  opacity: 0.25;
+}
+
+.gensensei-nation-lit {
+  opacity: 0;
+  clip-path: inset(100% 0 0 0);
+  animation: nationIgnite 2.8s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  animation-delay: calc(var(--i, 0) * 0.22s);
+}
+
+.gensensei-loader-track {
+  position: relative;
+  width: min(360px, 84vw);
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+  border: 1px solid rgba(214, 178, 94, 0.22);
+}
+
+:root[data-mode="light"] .gensensei-loader-track {
+  background: rgba(100, 72, 24, 0.14);
+}
+
+.gensensei-loader-bar {
+  position: absolute;
+  inset: 0;
+  width: 44%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent 0%, #d6b25e 35%, #fff5d4 60%, #7cd4e8 85%, transparent 100%);
+  animation: loaderTrackSweep 1.75s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.gensensei-loader-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(235, 240, 255, 0.84);
+}
+
+:root[data-mode="light"] .gensensei-loader-status {
+  color: rgba(34, 46, 74, 0.85);
+}
+
+.gensensei-loader-dots span {
+  display: inline-block;
+  animation: dotPulse 1.4s infinite ease-in-out both;
+}
+.gensensei-loader-dots span:nth-child(2) { animation-delay: 0.2s; }
+.gensensei-loader-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+.gensensei-loader-tip {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(16, 23, 39, 0.78);
+  border: 1px solid rgba(214, 178, 94, 0.35);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), 0 0 18px rgba(76, 194, 241, 0.12);
+  font-size: 13px;
+}
+
+:root[data-mode="light"] .gensensei-loader-tip {
+  background: rgba(255, 251, 242, 0.92);
+  border-color: rgba(166, 114, 22, 0.35);
+  box-shadow: 0 8px 22px rgba(90, 62, 18, 0.14);
+}
+
+.gensensei-tip-icon {
+  width: 17px;
+  height: 17px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 6px rgba(76, 194, 241, 0.65));
+}
+
+.gensensei-tip-badge {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(214, 178, 94, 0.16);
+  border: 1px solid rgba(214, 178, 94, 0.42);
+  color: #f1d78f;
+}
+
+:root[data-mode="light"] .gensensei-tip-badge {
+  color: #8b5a10;
+  background: rgba(181, 121, 28, 0.14);
+}
+
+.gensensei-tip-text {
+  font-weight: 600;
+  color: #dcefff;
+}
+
+:root[data-mode="light"] .gensensei-tip-text {
+  color: #16324f;
+}
+
+@keyframes titleShimmer {
+  0% { background-position: 0% center; }
+  100% { background-position: 220% center; }
+}
+
+@keyframes loaderAuraPulse {
+  0%, 100% { opacity: 0.75; transform: scale(0.96); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+
+@keyframes nationIgnite {
+  0%, 100% {
+    opacity: 0.15;
+    clip-path: inset(100% 0 0 0);
+    transform: scale(0.94);
+    filter: none;
+  }
+  26%, 56% {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+    transform: scale(1.13) translateY(-2px);
+    filter: drop-shadow(0 0 11px var(--el-glow, rgba(214, 178, 94, 0.72)));
+  }
+  78% {
+    opacity: 0.55;
+    clip-path: inset(0 0 0 0);
+    transform: scale(1);
+    filter: drop-shadow(0 0 5px var(--el-glow, rgba(214, 178, 94, 0.4)));
+  }
+}
+
+@keyframes loaderTrackSweep {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(250%); }
+}
+
+@keyframes dotPulse {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-2px); }
+}
+
+@media (max-width: 560px) {
+  .gensensei-nations-bar {
+    gap: 9px;
+  }
+  .gensensei-nation-slot {
+    width: 31px;
+    height: 31px;
+  }
+  .gensensei-loader-tip {
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .celestia-backdrop-art,
   .orbit-ring-slow,
@@ -980,7 +1275,17 @@
   .celestia-mote,
   .companion-sticker-img,
   .view-stage,
-  .modal-box {
+  .modal-box,
+  .gensensei-loader-aura,
+  .gensensei-loader-ring,
+  .gensensei-loader-title,
+  .gensensei-loader-bar,
+  .gensensei-loader-dots span {
     animation: none !important;
+  }
+  .gensensei-nation-lit {
+    animation: none !important;
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
   }
 }
