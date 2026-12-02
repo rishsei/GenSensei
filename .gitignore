@@ -1,0 +1,10 @@
+/node_modules/
+/dist/
+/data/
+.env
+.env.*
+*.log
+scrapers/__pycache__/
+.vercel/
+.netlify/
+.DS_Store
