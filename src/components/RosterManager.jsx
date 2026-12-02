@@ -100,9 +100,9 @@ export default function RosterManager({
       });
   }, [gameData, userProfile, minReadyScore]);
 
-  const filtered = useMemo(() => {
+  const preStatusFiltered = useMemo(() => {
     const q = search.toLowerCase();
-    const list = evaluatedList.filter(({ ch, entry, ev, tierInfo }) => {
+    return evaluatedList.filter(({ ch, entry, tierInfo }) => {
       if (q) {
         const wName = (entry?.weaponId ? gameData.weapons?.[entry.weaponId]?.name : "") || "";
         const aName = (entry?.artifactSetId ? gameData.artifacts?.[entry.artifactSetId]?.name : "") || "";
@@ -130,6 +130,59 @@ export default function RosterManager({
           return false;
         }
       }
+      return true;
+    });
+  }, [evaluatedList, search, elementFilter, weaponFilter, rarityFilter, roleFilter, tierFilter, gameData]);
+
+  const statusCounts = useMemo(() => {
+    const counts = {
+      all: preStatusFiltered.length,
+      owned: 0,
+      Ready: 0,
+      Usable: 0,
+      Underbuilt: 0,
+      unowned: 0,
+      whitelist: 0,
+      wishlist: 0,
+    };
+    for (const { ch, entry, ev } of preStatusFiltered) {
+      if (entry?.owned) counts.owned += 1;
+      else counts.unowned += 1;
+      if (ev.status in counts) counts[ev.status] += 1;
+      if (whitelist.has(ch.id)) counts.whitelist += 1;
+      if (wishlist.has(ch.id)) counts.wishlist += 1;
+    }
+    return counts;
+  }, [preStatusFiltered, whitelist, wishlist]);
+
+  const optionCounts = useMemo(() => {
+    const element = {};
+    const role = {};
+    const tier = { "top-meta": 0, SS: 0, S: 0, A: 0, B: 0, C: 0, D: 0, unrated: 0 };
+    const weapon = {};
+    const rarity = {};
+    for (const { ch, tierInfo } of evaluatedList) {
+      if (ch.element) element[ch.element] = (element[ch.element] || 0) + 1;
+      if (ch.weaponType) weapon[ch.weaponType] = (weapon[ch.weaponType] || 0) + 1;
+      if (ch.rarity !== undefined && ch.rarity !== null) {
+        const rk = String(ch.rarity);
+        rarity[rk] = (rarity[rk] || 0) + 1;
+      }
+      for (const r of new Set([...(ch.roles || []), ...(ch.traits || [])])) {
+        role[r] = (role[r] || 0) + 1;
+      }
+      const allTiers = Object.values(ch.tierRatings || {});
+      if (allTiers.length === 0) tier.unrated += 1;
+      if (tierInfo.bestRank >= 5) tier["top-meta"] += 1;
+      for (const tv of new Set(allTiers)) {
+        if (tv in tier) tier[tv] += 1;
+      }
+    }
+    return { element, role, tier, weapon, rarity };
+  }, [evaluatedList]);
+
+  const filtered = useMemo(() => {
+    const list = preStatusFiltered.filter(({ ch, entry, ev }) => {
       if (statusFilter === "owned" && !entry?.owned) return false;
       if (statusFilter === "unowned" && entry?.owned) return false;
       if (statusFilter === "whitelist" && !whitelist.has(ch.id)) return false;
@@ -176,7 +229,7 @@ export default function RosterManager({
       return 0;
     });
     return sorted;
-  }, [evaluatedList, search, elementFilter, weaponFilter, rarityFilter, roleFilter, tierFilter, statusFilter, sortBy, gameData, whitelist, wishlist]);
+  }, [preStatusFiltered, statusFilter, sortBy, whitelist, wishlist]);
 
   const handleGoodFile = async (e) => {
     const file = e.target.files?.[0];
@@ -392,9 +445,9 @@ export default function RosterManager({
               </div>
 
               <select className="select" value={elementFilter} onChange={(e) => setElementFilter(e.target.value)}>
-                <option value="all">All Elements</option>
+                <option value="all">All Elements ({evaluatedList.length})</option>
                 {["pyro", "hydro", "electro", "cryo", "anemo", "geo", "dendro"].map((el) => (
-                  <option key={el} value={el}>{el.toUpperCase()}</option>
+                  <option key={el} value={el}>{el.toUpperCase()} ({optionCounts.element[el] || 0})</option>
                 ))}
               </select>
 
@@ -439,19 +492,19 @@ export default function RosterManager({
                 <div className="field">
                   <label>Use Category</label>
                   <select className="select" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
-                    <option value="all">All Use Categories</option>
+                    <option value="all">All Use Categories ({evaluatedList.length})</option>
                     <optgroup label="Combat Roles">
-                      <option value="main-dps">Main DPS</option>
-                      <option value="sub-dps">Sub-DPS / Off-Field</option>
-                      <option value="support">Support</option>
+                      <option value="main-dps">Main DPS ({optionCounts.role["main-dps"] || 0})</option>
+                      <option value="sub-dps">Sub-DPS / Off-Field ({optionCounts.role["sub-dps"] || 0})</option>
+                      <option value="support">Support ({optionCounts.role.support || 0})</option>
                     </optgroup>
                     <optgroup label="Utility &amp; Mechanics">
-                      <option value="healer">Healer</option>
-                      <option value="shielder">Shielder</option>
-                      <option value="buffer">Buffer</option>
-                      <option value="nightsoul">Nightsoul</option>
-                      <option value="lunar">Lunar Reaction</option>
-                      <option value="stellar">Stellar Reaction</option>
+                      <option value="healer">Healer ({optionCounts.role.healer || 0})</option>
+                      <option value="shielder">Shielder ({optionCounts.role.shielder || 0})</option>
+                      <option value="buffer">Buffer ({optionCounts.role.buffer || 0})</option>
+                      <option value="nightsoul">Nightsoul ({optionCounts.role.nightsoul || 0})</option>
+                      <option value="lunar">Lunar Reaction ({optionCounts.role.lunar || 0})</option>
+                      <option value="stellar">Stellar Reaction ({optionCounts.role.stellar || 0})</option>
                     </optgroup>
                   </select>
                 </div>
@@ -459,24 +512,24 @@ export default function RosterManager({
                 <div className="field">
                   <label>Meta Tier</label>
                   <select className="select" value={tierFilter} onChange={(e) => setTierFilter(e.target.value)}>
-                    <option value="all">All Meta Tiers</option>
-                    <option value="top-meta">Meta Top (SS &amp; S)</option>
-                    <option value="SS">Tier SS</option>
-                    <option value="S">Tier S</option>
-                    <option value="A">Tier A</option>
-                    <option value="B">Tier B</option>
-                    <option value="C">Tier C</option>
-                    <option value="D">Tier D</option>
-                    <option value="unrated">Unrated / New</option>
+                    <option value="all">All Meta Tiers ({evaluatedList.length})</option>
+                    <option value="top-meta">Meta Top (SS &amp; S) ({optionCounts.tier["top-meta"]})</option>
+                    <option value="SS">Tier SS ({optionCounts.tier.SS})</option>
+                    <option value="S">Tier S ({optionCounts.tier.S})</option>
+                    <option value="A">Tier A ({optionCounts.tier.A})</option>
+                    <option value="B">Tier B ({optionCounts.tier.B})</option>
+                    <option value="C">Tier C ({optionCounts.tier.C})</option>
+                    <option value="D">Tier D ({optionCounts.tier.D})</option>
+                    <option value="unrated">Unrated / New ({optionCounts.tier.unrated})</option>
                   </select>
                 </div>
 
                 <div className="field">
                   <label>Weapon Type</label>
                   <select className="select" value={weaponFilter} onChange={(e) => setWeaponFilter(e.target.value)}>
-                    <option value="all">All Weapons</option>
+                    <option value="all">All Weapons ({evaluatedList.length})</option>
                     {["sword", "claymore", "polearm", "bow", "catalyst"].map((wt) => (
-                      <option key={wt} value={wt}>{wt.toUpperCase()}</option>
+                      <option key={wt} value={wt}>{wt.toUpperCase()} ({optionCounts.weapon[wt] || 0})</option>
                     ))}
                   </select>
                 </div>
@@ -484,9 +537,9 @@ export default function RosterManager({
                 <div className="field">
                   <label>Rarity</label>
                   <select className="select" value={rarityFilter} onChange={(e) => setRarityFilter(e.target.value)}>
-                    <option value="all">All Rarities</option>
-                    <option value="5">5★</option>
-                    <option value="4">4★</option>
+                    <option value="all">All Rarities ({evaluatedList.length})</option>
+                    <option value="5">5★ ({optionCounts.rarity["5"] || 0})</option>
+                    <option value="4">4★ ({optionCounts.rarity["4"] || 0})</option>
                   </select>
                 </div>
               </div>
@@ -496,23 +549,22 @@ export default function RosterManager({
       })()}
 
       <div className="chip-strip">
-        {["all", "owned", "Ready", "Usable", "Underbuilt", "unowned", "whitelist", "wishlist"].map((st) => (
+        {[
+          ["all", "All"],
+          ["owned", "Owned"],
+          ["Ready", "Ready"],
+          ["Usable", "Usable"],
+          ["Underbuilt", "Underbuilt"],
+          ["unowned", "Unowned"],
+          ["whitelist", "Whitelisted"],
+          ["wishlist", "Wishlisted"],
+        ].map(([st, label]) => (
           <button
             key={st}
             className={`btn-chip ${statusFilter === st ? "active" : ""}`}
             onClick={() => setStatusFilter(st)}
           >
-            {st === "all"
-              ? `All (${evaluatedList.length})`
-              : st === "owned"
-              ? "Owned"
-              : st === "unowned"
-              ? "Unowned"
-              : st === "whitelist"
-              ? "Whitelisted"
-              : st === "wishlist"
-              ? "Wishlisted"
-              : st}
+            {label} ({statusCounts[st] ?? 0})
           </button>
         ))}
         <span className="muted num" style={{ fontSize: 12.5 }}>Showing {filtered.length}</span>
