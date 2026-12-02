@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from "react";
-import { Search, ExternalLink, X, Shield, Flame } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Search, ExternalLink, X, Shield, Flame, Users, Plus } from "lucide-react";
 import { ElementIcon, WeaponTypeIcon, CharSplashBackdrop, normalizeElement, ModalPortal } from "./CelestiaDecor.jsx";
 import { CuratedBossDossier } from "./GuideBlocks.jsx";
 import { formatRoleLabel, formatSourceLabel } from "../utils/formatters.js";
@@ -12,10 +12,25 @@ export default function ReferenceDatabase({ gameData, userProfile, onOpenChar, o
   const [sourceFilter, setSourceFilter] = useState("all");
   const [elementFilter, setElementFilter] = useState("all");
   const [ownedOnly, setOwnedOnly] = useState(false);
+  const [selectedTeamChars, setSelectedTeamChars] = useState([]);
+  const [charPickerQuery, setCharPickerQuery] = useState("");
+  const [showCharPicker, setShowCharPicker] = useState(false);
+  const charPickerRef = useRef(null);
   const [visibleLimit, setVisibleLimit] = useState(48);
   const [expandedTeamNotes, setExpandedTeamNotes] = useState({});
   const [selectedBoss, setSelectedBoss] = useState(null);
   const [selectedMaterial, setSelectedMaterial] = useState(null);
+
+  useEffect(() => {
+    if (!showCharPicker) return;
+    const onDocDown = (e) => {
+      if (charPickerRef.current && !charPickerRef.current.contains(e.target)) {
+        setShowCharPicker(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocDown);
+    return () => document.removeEventListener("mousedown", onDocDown);
+  }, [showCharPicker]);
 
   const characters = useMemo(
     () => Object.values(gameData.characters || {}).sort((a, b) => a.name.localeCompare(b.name)),
@@ -32,9 +47,10 @@ export default function ReferenceDatabase({ gameData, userProfile, onOpenChar, o
   const teams = gameData.teams || [];
   const owned = userProfile?.ownedCharacters || {};
 
-  const q = search.toLowerCase();
+  const q = search.trim().toLowerCase();
 
-  const filteredTeams = useMemo(() => {
+  // Base filtered teams (before search input) so live character picker counts reflect current filters & picked slots
+  const teamsMatchingPickerBase = useMemo(() => {
     return teams.filter((t) => {
       if (subFilter !== "all" && t.tierTag !== subFilter) return false;
       if (sourceFilter !== "all" && t.source !== sourceFilter) return false;
@@ -48,16 +64,59 @@ export default function ReferenceDatabase({ gameData, userProfile, onOpenChar, o
         const allOwned = (t.members || []).every((m) => Boolean(owned[m.characterId]?.owned));
         if (!allOwned) return false;
       }
-      if (q) {
-        const hit =
-          (t.name || "").toLowerCase().includes(q) ||
-          (t.archetype || "").toLowerCase().includes(q) ||
-          (t.members || []).some((m) => (gameData.characters?.[m.characterId]?.name || "").toLowerCase().includes(q));
-        if (!hit) return false;
+      if (selectedTeamChars.length > 0) {
+        const memberSet = new Set((t.members || []).map((m) => m.characterId));
+        if (!selectedTeamChars.every((cid) => memberSet.has(cid))) return false;
       }
       return true;
     });
-  }, [teams, subFilter, sourceFilter, elementFilter, ownedOnly, q, gameData, owned]);
+  }, [teams, subFilter, sourceFilter, elementFilter, ownedOnly, selectedTeamChars, gameData, owned]);
+
+  const remainingCharTeamCounts = useMemo(() => {
+    const counts = new Map();
+    for (const t of teamsMatchingPickerBase) {
+      for (const m of t.members || []) {
+        if (!m?.characterId) continue;
+        counts.set(m.characterId, (counts.get(m.characterId) || 0) + 1);
+      }
+    }
+    return counts;
+  }, [teamsMatchingPickerBase]);
+
+  const pickerCandidateChars = useMemo(() => {
+    const pq = charPickerQuery.trim().toLowerCase();
+    const chosen = new Set(selectedTeamChars);
+    return characters
+      .filter((ch) => !chosen.has(ch.id) && (!pq || ch.name.toLowerCase().includes(pq) || (ch.element || "").toLowerCase().includes(pq)))
+      .map((ch) => ({ ch, count: remainingCharTeamCounts.get(ch.id) || 0 }))
+      .sort((a, b) => {
+        if ((b.count > 0) !== (a.count > 0)) return b.count > 0 ? 1 : -1;
+        if (selectedTeamChars.length > 0 && b.count !== a.count) return b.count - a.count;
+        return a.ch.name.localeCompare(b.ch.name);
+      });
+  }, [characters, selectedTeamChars, charPickerQuery, remainingCharTeamCounts]);
+
+  const filteredTeams = useMemo(() => {
+    if (!q) return teamsMatchingPickerBase;
+    const tokens = (q.includes(",") ? q.split(",") : q.split(/\s+/))
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return teamsMatchingPickerBase.filter((t) => {
+      const memberNames = (t.members || []).map((m) => (gameData.characters?.[m.characterId]?.name || m.characterId || "").toLowerCase());
+      const memberIds = (t.members || []).map((m) => (m.characterId || "").toLowerCase());
+      const directHit =
+        (t.name || "").toLowerCase().includes(q) ||
+        (t.archetype || "").toLowerCase().includes(q) ||
+        memberNames.some((n) => n.includes(q)) ||
+        memberIds.some((id) => id.includes(q));
+      if (directHit) return true;
+      if (tokens.length > 1) {
+        const combined = `${(t.name || "").toLowerCase()} ${(t.archetype || "").toLowerCase()} ${memberNames.join(" ")} ${memberIds.join(" ")}`;
+        return tokens.every((tok) => combined.includes(tok));
+      }
+      return false;
+    });
+  }, [teamsMatchingPickerBase, q, gameData]);
 
   const materialCategories = useMemo(
     () => [...new Set(materials.map((m) => m.category).filter(Boolean))].sort(),
@@ -133,6 +192,9 @@ export default function ReferenceDatabase({ gameData, userProfile, onOpenChar, o
               setSourceFilter("all");
               setElementFilter("all");
               setOwnedOnly(false);
+              setSelectedTeamChars([]);
+              setCharPickerQuery("");
+              setShowCharPicker(false);
               setSearch("");
               setVisibleLimit(48);
             }}
@@ -147,8 +209,8 @@ export default function ReferenceDatabase({ gameData, userProfile, onOpenChar, o
           <Search size={14} style={{ position: "absolute", left: 10, top: 10, color: "var(--text-muted)" }} />
           <input
             className="input"
-            style={{ paddingLeft: 30, width: 250 }}
-            placeholder={`Search ${section}...`}
+            style={{ paddingLeft: 30, width: 260, maxWidth: "100%" }}
+            placeholder={section === "teams" ? "Search team or character..." : `Search ${section}...`}
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -273,65 +335,287 @@ export default function ReferenceDatabase({ gameData, userProfile, onOpenChar, o
 
       {section === "teams" && (
         <>
-          <div className="grid-cards">
-            {filteredTeams.slice(0, visibleLimit).map((t) => {
-              const isExpNote = Boolean(expandedTeamNotes[t.id]);
+          <div
+            className="card"
+            style={{
+              position: "relative",
+              zIndex: 25,
+              padding: "10px 12px",
+              marginBottom: 14,
+              display: "flex",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 8,
+            }}
+          >
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 600, color: "var(--gold)" }}>
+              <Users size={14} /> Filter by Characters ({selectedTeamChars.length}/4):
+            </span>
+
+            {selectedTeamChars.map((cid) => {
+              const ch = gameData.characters?.[cid];
+              const elNorm = normalizeElement(ch?.element);
               return (
-                <div key={t.id} className="char-card">
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-                    <strong style={{ fontSize: 13.5 }}>{t.name}</strong>
-                    <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
-                      {t.tierTag && <span className="badge badge-gold">{t.tierTag}</span>}
-                      <span className="badge">{formatSourceLabel(t.source)}</span>
-                    </div>
-                  </div>
-                  <div className="team-row">
-                    {t.members.map((m) => {
-                      const ch = gameData.characters?.[m.characterId];
-                      const isOwned = Boolean(owned[m.characterId]?.owned);
-                      return (
-                        <div
-                          key={m.characterId}
-                          className={`team-slot ${isOwned ? "ready" : ""}`}
-                          onClick={() => ch && onOpenChar(ch, "guide")}
+                <span
+                  key={cid}
+                  className={`badge ${elNorm ? `el-border-${elNorm}` : ""}`}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "3px 8px 3px 4px",
+                    background: "var(--bg-elev)",
+                    borderColor: "var(--border-gold)",
+                  }}
+                >
+                  {ch && (
+                    <img
+                      src={ch.portraitUrl || ch.game8IconUrl}
+                      alt={ch.name}
+                      style={{ width: 22, height: 22, borderRadius: "50%", objectFit: "cover" }}
+                    />
+                  )}
+                  <span style={{ fontSize: 12, fontWeight: 600 }}>{ch?.name || cid}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${ch?.name || cid} from team filter`}
+                    onClick={() => {
+                      setSelectedTeamChars((prev) => prev.filter((id) => id !== cid));
+                      setVisibleLimit(48);
+                    }}
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "var(--text-muted)",
+                      cursor: "pointer",
+                      padding: 0,
+                      display: "inline-flex",
+                      alignItems: "center",
+                    }}
+                  >
+                    <X size={13} />
+                  </button>
+                </span>
+              );
+            })}
+
+            {selectedTeamChars.length < 4 && (
+              <div ref={charPickerRef} style={{ position: "relative" }}>
+                <div style={{ position: "relative", display: "inline-flex", alignItems: "center" }}>
+                  <Plus size={13} style={{ position: "absolute", left: 9, color: "var(--gold)", pointerEvents: "none" }} />
+                  <input
+                    className="input"
+                    style={{ paddingLeft: 26, height: 30, width: 225, fontSize: 12 }}
+                    placeholder={
+                      selectedTeamChars.length === 0
+                        ? "Add 1–4 characters (e.g. Furina)..."
+                        : `Add character #${selectedTeamChars.length + 1}...`
+                    }
+                    aria-label="Filter teams by character"
+                    value={charPickerQuery}
+                    onFocus={() => setShowCharPicker(true)}
+                    onClick={() => setShowCharPicker(true)}
+                    onChange={(e) => {
+                      setCharPickerQuery(e.target.value);
+                      setShowCharPicker(true);
+                    }}
+                  />
+                </div>
+                {showCharPicker && (
+                  <div
+                    role="listbox"
+                    aria-label="Choose team filter character"
+                    style={{
+                      position: "absolute",
+                      top: "calc(100% + 5px)",
+                      left: 0,
+                      zIndex: 50,
+                      width: 280,
+                      maxHeight: 265,
+                      overflowY: "auto",
+                      background: "var(--bg-card)",
+                      border: "1px solid var(--border-gold)",
+                      borderRadius: 10,
+                      boxShadow: "0 14px 36px rgba(0,0,0,0.48)",
+                      padding: 5,
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 2,
+                    }}
+                  >
+                    {pickerCandidateChars.length === 0 ? (
+                      <div className="muted" style={{ padding: 10, fontSize: 12, textAlign: "center" }}>
+                        No matching characters found.
+                      </div>
+                    ) : (
+                      pickerCandidateChars.slice(0, 60).map(({ ch, count }) => (
+                        <button
+                          key={ch.id}
+                          type="button"
+                          role="option"
+                          aria-selected={false}
+                          onClick={() => {
+                            setSelectedTeamChars((prev) => (prev.length < 4 && !prev.includes(ch.id) ? [...prev, ch.id] : prev));
+                            setCharPickerQuery("");
+                            setVisibleLimit(48);
+                            if (selectedTeamChars.length >= 3) setShowCharPicker(false);
+                          }}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: 8,
+                            width: "100%",
+                            padding: "5px 8px",
+                            borderRadius: 7,
+                            border: "none",
+                            background: "transparent",
+                            color: "var(--text)",
+                            cursor: "pointer",
+                            textAlign: "left",
+                            opacity: count === 0 ? 0.55 : 1,
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.background = "var(--gold-soft)";
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.background = "transparent";
+                          }}
                         >
-                          {ch && <img src={ch.portraitUrl || ch.game8IconUrl} alt={ch.name} style={{ width: 38, height: 38, borderRadius: 8 }} />}
-                          <span style={{ fontSize: 11, fontWeight: 600 }}>{ch?.name || m.characterId}</span>
-                          <span className="muted" style={{ fontSize: 10 }}>{formatRoleLabel(m.role)}</span>
-                        </div>
-                      );
-                    })}
+                          <span style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
+                            <img
+                              src={ch.portraitUrl || ch.game8IconUrl}
+                              alt=""
+                              style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }}
+                            />
+                            <span style={{ fontSize: 12.5, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                              {ch.name}
+                            </span>
+                            <ElementIcon element={ch.element} size={12} />
+                          </span>
+                          <span className="muted num" style={{ fontSize: 11, flexShrink: 0 }}>
+                            {count} {count === 1 ? "team" : "teams"}
+                          </span>
+                        </button>
+                      ))
+                    )}
                   </div>
-                  {t.notes && (
-                    <div className="muted" style={{ fontSize: 11.5 }}>
-                      {isExpNote || t.notes.length <= 145 ? t.notes : `${t.notes.slice(0, 145).replace(/\s+\S*$/, "")}…`}
-                      {t.notes.length > 145 && (
+                )}
+              </div>
+            )}
+
+            {selectedTeamChars.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ padding: "3px 8px", fontSize: 11.5 }}
+                onClick={() => {
+                  setSelectedTeamChars([]);
+                  setCharPickerQuery("");
+                  setVisibleLimit(48);
+                }}
+              >
+                <X size={12} /> Clear Characters
+              </button>
+            )}
+          </div>
+
+          {filteredTeams.length === 0 ? (
+            <div className="card" style={{ padding: 24, textAlign: "center" }}>
+              <strong style={{ display: "block", marginBottom: 6 }}>No curated teams match all selected filters.</strong>
+              <span className="muted" style={{ fontSize: 12.5 }}>
+                Try removing one character from the filter or clearing your search query.
+              </span>
+              {(selectedTeamChars.length > 0 || q || subFilter !== "all" || sourceFilter !== "all" || elementFilter !== "all" || ownedOnly) && (
+                <div style={{ marginTop: 12 }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={() => {
+                      setSelectedTeamChars([]);
+                      setCharPickerQuery("");
+                      setSearch("");
+                      setSubFilter("all");
+                      setSourceFilter("all");
+                      setElementFilter("all");
+                      setOwnedOnly(false);
+                      setVisibleLimit(48);
+                    }}
+                  >
+                    Reset Team Filters
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="grid-cards">
+              {filteredTeams.slice(0, visibleLimit).map((t) => {
+                const isExpNote = Boolean(expandedTeamNotes[t.id]);
+                return (
+                  <div key={t.id} className="char-card">
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                      <strong style={{ fontSize: 13.5 }}>{t.name}</strong>
+                      <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                        {t.tierTag && <span className="badge badge-gold">{t.tierTag}</span>}
+                        <span className="badge">{formatSourceLabel(t.source)}</span>
+                      </div>
+                    </div>
+                    <div className="team-row">
+                      {t.members.map((m) => {
+                        const ch = gameData.characters?.[m.characterId];
+                        const isOwned = Boolean(owned[m.characterId]?.owned);
+                        const isMatchedFilter =
+                          selectedTeamChars.includes(m.characterId) ||
+                          (q && (ch?.name || m.characterId || "").toLowerCase().includes(q));
+                        return (
+                          <div
+                            key={m.characterId}
+                            className={`team-slot ${isOwned ? "ready" : ""}`}
+                            style={
+                              isMatchedFilter
+                                ? { borderColor: "var(--gold)", boxShadow: "0 0 0 1px var(--gold-soft)" }
+                                : undefined
+                            }
+                            onClick={() => ch && onOpenChar(ch, "guide")}
+                          >
+                            {ch && <img src={ch.portraitUrl || ch.game8IconUrl} alt={ch.name} style={{ width: 38, height: 38, borderRadius: 8 }} />}
+                            <span style={{ fontSize: 11, fontWeight: 600 }}>{ch?.name || m.characterId}</span>
+                            <span className="muted" style={{ fontSize: 10 }}>{formatRoleLabel(m.role)}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {t.notes && (
+                      <div className="muted" style={{ fontSize: 11.5 }}>
+                        {isExpNote || t.notes.length <= 145 ? t.notes : `${t.notes.slice(0, 145).replace(/\s+\S*$/, "")}…`}
+                        {t.notes.length > 145 && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            style={{ marginLeft: 5, padding: "1px 6px", fontSize: 10 }}
+                            onClick={() => setExpandedTeamNotes((p) => ({ ...p, [t.id]: !p[t.id] }))}
+                          >
+                            {isExpNote ? "Less" : "More"}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {onOpenInSandbox && (
+                      <div style={{ marginTop: "auto", paddingTop: 4 }}>
                         <button
                           type="button"
                           className="btn btn-sm"
-                          style={{ marginLeft: 5, padding: "1px 6px", fontSize: 10 }}
-                          onClick={() => setExpandedTeamNotes((p) => ({ ...p, [t.id]: !p[t.id] }))}
+                          onClick={() => onOpenInSandbox(t.members.map((m) => m.characterId))}
                         >
-                          {isExpNote ? "Less" : "More"}
+                          <Flame size={12} /> Open in DPS Lab
                         </button>
-                      )}
-                    </div>
-                  )}
-                  {onOpenInSandbox && (
-                    <div style={{ marginTop: "auto", paddingTop: 4 }}>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() => onOpenInSandbox(t.members.map((m) => m.characterId))}
-                      >
-                        <Flame size={12} /> Open in DPS Lab
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           {filteredTeams.length > visibleLimit && (
             <div style={{ marginTop: 18, display: "flex", justifyContent: "center", gap: 10, flexWrap: "wrap" }}>
