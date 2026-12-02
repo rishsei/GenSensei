@@ -6,7 +6,6 @@ import {
   ExternalLink,
   Heart,
   Swords,
-  Flame,
   Share2,
   Shield,
   CalendarClock,
@@ -133,7 +132,7 @@ export default function HowToUsePage({ onNavigate, onOpenShare }) {
         <div>
           <h2>How to Use GenSensei</h2>
           <p>
-            Quick setup guide for importing your Genshin Impact account (Enka UID or full HoYoLAB GOOD JSON), optimizing builds, calculating rotation DPS, and sharing with friends.
+            Quick setup guide for importing your Genshin Impact account (Enka UID or full HoYoLAB GOOD JSON), optimizing builds, checking boss counters, and sharing with friends.
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -142,9 +141,6 @@ export default function HowToUsePage({ onNavigate, onOpenShare }) {
           </button>
           <button type="button" className="btn btn-sm" onClick={() => onNavigate?.("advisor")}>
             <Swords size={13} /> Boss Advisor
-          </button>
-          <button type="button" className="btn btn-sm" onClick={() => onNavigate?.("sandbox")}>
-            <Flame size={13} /> Team DPS Lab
           </button>
         </div>
       </div>
@@ -291,10 +287,10 @@ export default function HowToUsePage({ onNavigate, onOpenShare }) {
 
           <div style={{ padding: 12, borderRadius: 10, background: "var(--bg-elev)", border: "1px solid var(--border)" }}>
             <strong style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13.5, marginBottom: 6 }}>
-              <Flame size={15} color="var(--gold)" /> 3. Team DPS &amp; Gear Swaps
+              <Shield size={15} color="var(--gold)" /> 3. Build Grader &amp; Gear Swaps
             </strong>
             <p className="muted" style={{ margin: 0, fontSize: 12.5, lineHeight: 1.45 }}>
-              Click any character to grade artifacts, find upgrades from your bag or idle units, simulate C0–C6/R1–R5 in <strong>Team DPS Calculator</strong>, or download a Showcase PNG.
+              Click any character to grade artifacts, find upgrades from your bag or idle units, or download a Showcase PNG.
             </p>
           </div>
 

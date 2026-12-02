@@ -15,7 +15,6 @@ import {
   Trash2,
   Menu,
   X,
-  Flame,
   Plus,
   HelpCircle,
   Cloud,
@@ -65,7 +64,6 @@ export default function Sidebar({
       label: "Strategy & Planning",
       items: [
         { id: "advisor", label: "Boss & Endgame Advisor", icon: Swords, badge: encCount },
-        { id: "sandbox", label: "Team DPS Calculator", icon: Flame, badge: null },
         { id: "farming", label: "Farming & Resin", icon: CalendarClock, badge: null },
       ],
     },

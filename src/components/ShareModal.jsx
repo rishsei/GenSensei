@@ -98,7 +98,11 @@ export default function ShareModal({
             {t === "team" && (
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-                  <strong>{effectivePayload.label || "Shared Team"}</strong> — open directly in GenSensei's Team DPS Calculator to compare rotation DPS and test builds. Your own saved account stays untouched.
+                  <strong>{effectivePayload.label || "Shared Team"}</strong> —{" "}
+                  {onOpenTeamFromShare
+                    ? "open directly in GenSensei's Team DPS Calculator to compare rotation DPS and test builds."
+                    : "preview the shared 4-character squad below."}{" "}
+                  Your own saved account stays untouched.
                 </p>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 8 }}>
                   {(effectivePayload.ids || []).map((cid) => {
@@ -124,12 +128,14 @@ export default function ShareModal({
                 </div>
                 <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
                   <button className="btn btn-sm" onClick={onClose}>Dismiss</button>
-                  <button
-                    className="btn btn-sm btn-primary"
-                    onClick={() => onOpenTeamFromShare?.(effectivePayload)}
-                  >
-                    <Swords size={13} /> Open in Team DPS Lab
-                  </button>
+                  {onOpenTeamFromShare && (
+                    <button
+                      className="btn btn-sm btn-primary"
+                      onClick={() => onOpenTeamFromShare(effectivePayload)}
+                    >
+                      <Swords size={13} /> Open in Team DPS Lab
+                    </button>
+                  )}
                 </div>
               </div>
             )}

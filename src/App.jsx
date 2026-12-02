@@ -9,7 +9,6 @@ import EncounterAdvisor from "./components/EncounterAdvisor.jsx";
 import FarmingPlanner from "./components/FarmingPlanner.jsx";
 import RosterManager from "./components/RosterManager.jsx";
 import ListsManager from "./components/ListsManager.jsx";
-import DamageSandbox from "./components/DamageSandbox.jsx";
 import WeaponsArchive from "./components/WeaponsArchive.jsx";
 import ArtifactsArchive from "./components/ArtifactsArchive.jsx";
 import ReferenceDatabase from "./components/ReferenceDatabase.jsx";
@@ -42,7 +41,6 @@ import {
 export default function App() {
   const [activeTab, setActiveTab] = useState("advisor");
   const [selectedEncounterId, setSelectedEncounterId] = useState(null);
-  const [sandboxSeedIds, setSandboxSeedIds] = useState(null);
   const [gameData, setGameData] = useState(null);
   const [userProfile, setUserProfile] = useState(null);
   const [profileState, setProfileState] = useState({ activeId: "default", profiles: [{ id: "default", name: "Main Account" }] });
@@ -346,7 +344,7 @@ export default function App() {
       mode: "export",
       payload: buildTeamSharePayload({ label, memberIds, slots, env, fromName }),
       title: `Share Team: ${label || "Squad"}`,
-      subtitle: "Friends can open this link directly in GenSensei's Team DPS Calculator to inspect rotation DPS & synergies.",
+      subtitle: "Friends can open this link to inspect your shared squad and recommended builds.",
     });
   };
 
@@ -364,11 +362,6 @@ export default function App() {
   const openBossInAdvisor = (bossId) => {
     if (bossId) setSelectedEncounterId(bossId);
     setActiveTab("advisor");
-  };
-
-  const openTeamInSandbox = (memberIds) => {
-    setSandboxSeedIds(memberIds || []);
-    setActiveTab("sandbox");
   };
 
   if (loading) {
@@ -416,19 +409,9 @@ export default function App() {
                 userProfile={userProfile}
                 initialSelectedId={selectedEncounterId}
                 onOpenChar={openCharacterModal}
-                onOpenInSandbox={openTeamInSandbox}
                 onShareTeam={openShareTeam}
                 onApplySwap={handleApplyProfileSwap}
                 onUpdateSavedTeams={handleUpdateSavedTeams}
-              />
-            )}
-            {activeTab === "sandbox" && (
-              <DamageSandbox
-                gameData={gameData}
-                userProfile={userProfile}
-                initialTeamIds={sandboxSeedIds}
-                onOpenChar={openCharacterModal}
-                onShareTeam={openShareTeam}
               />
             )}
             {activeTab === "farming" && (
@@ -493,7 +476,6 @@ export default function App() {
                 userProfile={userProfile}
                 onOpenChar={openCharacterModal}
                 onOpenBoss={openBossInAdvisor}
-                onOpenInSandbox={openTeamInSandbox}
               />
             )}
             {activeTab === "guide" && (
@@ -593,16 +575,6 @@ export default function App() {
             onClose={() => {
               if (shareModal.mode === "incoming") clearShareHash();
               setShareModal(null);
-            }}
-            onOpenTeamFromShare={(payload) => {
-              clearShareHash();
-              setShareModal(null);
-              openTeamInSandbox({
-                ids: payload.ids || [],
-                overrides: payload.overrides,
-                env: payload.env,
-                nonce: Date.now(),
-              });
             }}
             onOpenCharFromShare={(ch, build) => {
               clearShareHash();
