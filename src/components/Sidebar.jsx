@@ -103,7 +103,7 @@ export default function Sidebar({
           </button>
           <img src={celestiaEmblem} alt="" style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "cover" }} />
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--gold)", fontFamily: "Cinzel, Georgia, serif", lineHeight: 1.1 }}>GENSHENSEI</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--gold)", fontFamily: "Cinzel, Georgia, serif", lineHeight: 1.1 }}>GENSENSEI</div>
             <div style={{ fontSize: 11, color: "var(--text-soft)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
               {activeNavItem?.label || "Advisor"}
             </div>
@@ -130,10 +130,10 @@ export default function Sidebar({
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <div className="brand-emblem-shell">
                 <span className="brand-emblem-halo" aria-hidden="true" />
-                <img src={celestiaEmblem} alt="GenShensei Crest" className="brand-emblem-img" />
+                <img src={celestiaEmblem} alt="GenSensei Crest" className="brand-emblem-img" />
               </div>
               <div>
-                <h1 className="brand-title">GenShensei</h1>
+                <h1 className="brand-title">GenSensei</h1>
                 <p className="brand-subtitle">Online Genshin Sanctum</p>
               </div>
             </div>
@@ -303,7 +303,7 @@ export default function Sidebar({
           <button
             className="btn btn-sm"
             style={{ padding: "2px 7px", fontSize: 10.5 }}
-            title="Share GenShensei link or roster snapshot with friends"
+            title="Share GenSensei link or roster snapshot with friends"
             onClick={() => onOpenShare?.()}
           >
             <Share2 size={10} /> Share

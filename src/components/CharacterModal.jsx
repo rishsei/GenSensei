@@ -432,7 +432,7 @@ export default function CharacterModal({
         154
       );
 
-      // GenShensei watermark pill
+      // GenSensei watermark pill
       ctx.fillStyle = "rgba(214, 178, 94, 0.14)";
       ctx.fillRect(w - 220, 40, 176, 36);
       ctx.strokeStyle = "rgba(214, 178, 94, 0.45)";
@@ -440,7 +440,7 @@ export default function CharacterModal({
       ctx.strokeRect(w - 220, 40, 176, 36);
       ctx.fillStyle = "#f1d78f";
       ctx.font = "bold 14px Georgia, serif";
-      ctx.fillText("GENSHENSEI", w - 186, 63);
+      ctx.fillText("GENSENSEI", w - 186, 63);
 
       // Weapon + Stats box (Left lower half)
       const wObj = form.weaponId ? gameData.weapons?.[form.weaponId] : null;
@@ -533,7 +533,7 @@ export default function CharacterModal({
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `genshensei_${character.id}_showcase.png`;
+        a.download = `gensensei_${character.id}_showcase.png`;
         a.click();
         URL.revokeObjectURL(url);
       }
@@ -724,7 +724,7 @@ export default function CharacterModal({
                 className="btn btn-sm"
                 onClick={handleExportShowcaseCard}
                 disabled={exportingCard}
-                title="Download shareable GenShensei character showcase card PNG"
+                title="Download shareable GenSensei character showcase card PNG"
               >
                 <Download size={13} /> {exportingCard ? "Rendering..." : "Showcase PNG"}
               </button>

@@ -1,5 +1,5 @@
 /**
- * Client-side Enka.Network Showcase -> GenShensei Profile Mapper
+ * Client-side Enka.Network Showcase -> GenSensei Profile Mapper
  * Runs 100% in the visitor's browser on JSON returned from the stateless /api/enka proxy.
  */
 

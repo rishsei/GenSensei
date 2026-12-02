@@ -1,5 +1,5 @@
 /**
- * GenShensei Online Web Server
+ * GenSensei Online Web Server
  * ---------------------------
  * Multi-visitor production Node HTTP server:
  *   - Serves built static SPA (`dist/`) and `public/` assets with gzip compression
@@ -163,6 +163,6 @@ server.listen(REQUESTED_PORT, REQUESTED_HOST, () => {
   const addr = server.address();
   const actualPort = typeof addr === "object" && addr ? addr.port : REQUESTED_PORT;
   const shownHost = REQUESTED_HOST === "0.0.0.0" ? "localhost" : REQUESTED_HOST;
-  console.log(`GENSHENSEI_WEB_READY http://${shownHost}:${actualPort}`);
-  console.log(`GenShensei web server listening on http://${REQUESTED_HOST}:${actualPort}`);
+  console.log(`GENSENSEI_WEB_READY http://${shownHost}:${actualPort}`);
+  console.log(`GenSensei web server listening on http://${REQUESTED_HOST}:${actualPort}`);
 });

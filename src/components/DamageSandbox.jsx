@@ -246,7 +246,7 @@ export default function DamageSandbox({ gameData, userProfile, initialTeamIds = 
                   env: { bossId, enemyLv, baseResPct, durationSec },
                 })
               }
-              title="Copy a shareable GenShensei link for this exact team setup"
+              title="Copy a shareable GenSensei link for this exact team setup"
             >
               <Share2 size={12} /> Share Team
             </button>

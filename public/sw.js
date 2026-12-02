@@ -1,4 +1,4 @@
-const CACHE_NAME = "genshensei-shell-v1";
+const CACHE_NAME = "gensensei-shell-v1";
 const SHELL_URLS = ["/", "/manifest.webmanifest", "/images/celestia-emblem.png"];
 
 self.addEventListener("install", (event) => {

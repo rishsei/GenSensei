@@ -98,7 +98,7 @@ export default function ShareModal({
             {t === "team" && (
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-                  <strong>{effectivePayload.label || "Shared Team"}</strong> — open directly in GenShensei's Team DPS Calculator to compare rotation DPS and test builds. Your own saved account stays untouched.
+                  <strong>{effectivePayload.label || "Shared Team"}</strong> — open directly in GenSensei's Team DPS Calculator to compare rotation DPS and test builds. Your own saved account stays untouched.
                 </p>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 8 }}>
                   {(effectivePayload.ids || []).map((cid) => {
@@ -233,7 +233,7 @@ export default function ShareModal({
             </button>
           </div>
           <p className="muted" style={{ marginTop: 0, fontSize: 12.5 }}>
-            {shareSubtitle || "Generate a link any friend can open in GenShensei without needing an account or server database. Personal UID & bag clutter are never included."}
+            {shareSubtitle || "Generate a link any friend can open in GenSensei without needing an account or server database. Personal UID & bag clutter are never included."}
           </p>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -244,7 +244,7 @@ export default function ShareModal({
                   checked={includeSiteOnly}
                   onChange={(e) => setIncludeSiteOnly(e.target.checked)}
                 />
-                Share blank GenShensei site invite link instead of my roster snapshot
+                Share blank GenSensei site invite link instead of my roster snapshot
               </label>
             )}
 

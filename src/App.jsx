@@ -1,5 +1,5 @@
 /**
- * GenShensei — Online Website Application Shell
+ * GenSensei — Online Website Application Shell
  * Manages static gameData loading, per-visitor browser IndexedDB persistence,
  * Enka UID sync (via /api/enka proxy), friend share links (#share=...), and modal routing.
  */
@@ -46,17 +46,17 @@ export default function App() {
   const [modalTab, setModalTab] = useState("mybuild");
   const [sharedCharOverride, setSharedCharOverride] = useState(null);
   const [shareModal, setShareModal] = useState(null);
-  const [themeId, setThemeId] = useState(() => localStorage.getItem("genshensei_ui_theme") || localStorage.getItem("celestia_ui_theme") || "liyue");
-  const [colorMode, setColorMode] = useState(() => localStorage.getItem("genshensei_color_mode") || localStorage.getItem("celestia_color_mode") || "dark");
+  const [themeId, setThemeId] = useState(() => localStorage.getItem("gensensei_ui_theme") || localStorage.getItem("celestia_ui_theme") || "liyue");
+  const [colorMode, setColorMode] = useState(() => localStorage.getItem("gensensei_color_mode") || localStorage.getItem("celestia_color_mode") || "dark");
 
   useEffect(() => {
     document.documentElement.dataset.theme = themeId;
-    localStorage.setItem("genshensei_ui_theme", themeId);
+    localStorage.setItem("gensensei_ui_theme", themeId);
   }, [themeId]);
 
   useEffect(() => {
     document.documentElement.dataset.mode = colorMode;
-    localStorage.setItem("genshensei_color_mode", colorMode);
+    localStorage.setItem("gensensei_color_mode", colorMode);
   }, [colorMode]);
 
   useEffect(() => {
@@ -155,7 +155,7 @@ export default function App() {
       setUserProfile(res.userProfile);
       if (resetUi) {
         try {
-          localStorage.removeItem("genshensei_collapsed_map");
+          localStorage.removeItem("gensensei_collapsed_map");
           localStorage.removeItem("celestia_collapsed_map");
         } catch {
           // Ignore storage error
@@ -262,8 +262,8 @@ export default function App() {
     setShareModal({
       mode: "export",
       payload: null,
-      title: "Share GenShensei & Your Builds",
-      subtitle: "Send friends a blank GenShensei invite link or your compact Roster / Wishlist snapshot (#share= link saved cleanly in the URL).",
+      title: "Share GenSensei & Your Builds",
+      subtitle: "Send friends a blank GenSensei invite link or your compact Roster / Wishlist snapshot (#share= link saved cleanly in the URL).",
     });
   };
 
@@ -274,7 +274,7 @@ export default function App() {
       mode: "export",
       payload: buildTeamSharePayload({ label, memberIds, slots, env, fromName }),
       title: `Share Team: ${label || "Squad"}`,
-      subtitle: "Friends can open this link directly in GenShensei's Team DPS Calculator to inspect rotation DPS & synergies.",
+      subtitle: "Friends can open this link directly in GenSensei's Team DPS Calculator to inspect rotation DPS & synergies.",
     });
   };
 
@@ -302,7 +302,7 @@ export default function App() {
   if (loading) {
     return (
       <div style={{ padding: 48, textAlign: "center", color: "var(--gold)" }}>
-        Loading GenShensei database &amp; local browser vault...
+        Loading GenSensei database &amp; local browser vault...
       </div>
     );
   }
@@ -490,7 +490,7 @@ export default function App() {
               const url = URL.createObjectURL(blob);
               const a = document.createElement("a");
               a.href = url;
-              a.download = `genshensei_profile_${new Date().toISOString().slice(0, 10)}.json`;
+              a.download = `gensensei_profile_${new Date().toISOString().slice(0, 10)}.json`;
               a.click();
               URL.revokeObjectURL(url);
             }}

@@ -184,7 +184,7 @@ export default function RosterManager({
       const txt = await file.text();
       const parsed = JSON.parse(txt);
 
-      // Auto-detect exported GenShensei / CELESTIA full profile vs standard GOOD scanner file
+      // Auto-detect exported GenSensei / CELESTIA full profile vs standard GOOD scanner file
       if (isCelestiaProfileJson(parsed)) {
         const normalized = normalizeProfileShape(parsed);
         if (onImportFullProfile) {
@@ -194,7 +194,7 @@ export default function RosterManager({
         }
         const ownedCt = Object.values(normalized.ownedCharacters || {}).filter((c) => c?.owned).length;
         setImportNotice(
-          `Imported full GenShensei profile backup: ${ownedCt} owned characters, ${normalized.whitelist.length} Whitelisted, ${normalized.wishlist.length} Wishlisted, ${normalized.artifactInventory.length} bag artifacts, ${normalized.weaponInventory.length} bag weapons.`
+          `Imported full GenSensei profile backup: ${ownedCt} owned characters, ${normalized.whitelist.length} Whitelisted, ${normalized.wishlist.length} Wishlisted, ${normalized.artifactInventory.length} bag artifacts, ${normalized.weaponInventory.length} bag weapons.`
         );
       } else {
         const {
@@ -224,7 +224,7 @@ export default function RosterManager({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `genshensei_profile_${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `gensensei_profile_${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -323,7 +323,7 @@ export default function RosterManager({
           <button className="btn btn-sm" onClick={handleExportProfile}>
             <Download size={13} /> Export
           </button>
-          <label className="btn btn-sm btn-primary" style={{ cursor: "pointer" }} title="Import either a GOOD scanner JSON or an exported GenShensei profile JSON">
+          <label className="btn btn-sm btn-primary" style={{ cursor: "pointer" }} title="Import either a GOOD scanner JSON or an exported GenSensei profile JSON">
             <Upload size={14} /> Import GOOD / Profile
             <input type="file" accept=".json,.good" style={{ display: "none" }} onChange={handleGoodFile} />
           </label>
@@ -334,9 +334,9 @@ export default function RosterManager({
         <div className="card" style={{ marginBottom: 16, borderColor: "var(--border-gold)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
             <div>
-              <strong style={{ color: "var(--gold)", fontSize: 15 }}>Welcome to GenShensei — Quick 3-Step Setup</strong>
+              <strong style={{ color: "var(--gold)", fontSize: 15 }}>Welcome to GenSensei — Quick 3-Step Setup</strong>
               <p className="muted" style={{ margin: "3px 0 0", fontSize: 12.5 }}>
-                Import your Genshin account via Enka UID, drop a GOOD scanner / GenShensei backup JSON, or mark Owned characters below to unlock team &amp; farming tools. Everything saves privately in your own browser.
+                Import your Genshin account via Enka UID, drop a GOOD scanner / GenSensei backup JSON, or mark Owned characters below to unlock team &amp; farming tools. Everything saves privately in your own browser.
               </p>
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

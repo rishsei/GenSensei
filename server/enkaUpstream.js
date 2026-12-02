@@ -20,7 +20,7 @@ export async function getEnkaStoreMeta() {
   if (storeCache && Date.now() - storeCachedAt < STORE_TTL_MS) {
     return storeCache;
   }
-  const headers = { "User-Agent": "GenShensei/1.0" };
+  const headers = { "User-Agent": "GenSensei/1.0" };
   const [charsRes, locRes] = await Promise.all([
     fetchWithTimeout("https://raw.githubusercontent.com/EnkaNetwork/API-docs/master/store/characters.json", { headers }),
     fetchWithTimeout("https://raw.githubusercontent.com/EnkaNetwork/API-docs/master/store/loc.json", { headers }),
@@ -52,7 +52,7 @@ export async function fetchEnkaUidPayload(uidRaw) {
 
   const [enkaRes, storeMeta] = await Promise.all([
     fetchWithTimeout(`https://enka.network/api/uid/${uid}`, {
-      headers: { "User-Agent": "GenShensei/1.0", Accept: "application/json" },
+      headers: { "User-Agent": "GenSensei/1.0", Accept: "application/json" },
     }),
     getEnkaStoreMeta(),
   ]);

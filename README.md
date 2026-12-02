@@ -1,9 +1,9 @@
-# GenShensei — Online Genshin Impact Build, DPS & Encounter Website
+# GenSensei — Online Genshin Impact Build, DPS & Encounter Website
 
-**GenShensei** is the web-ready edition built for online hosting and sharing with friends. Every visitor keeps their own private roster, artifacts, wishlists, and friend profiles directly in their browser (`IndexedDB`) — so sharing your link never leaks your UID or overwrites a friend's data.
+**GenSensei** is the web-ready edition built for online hosting and sharing with friends. Every visitor keeps their own private roster, artifacts, wishlists, and friend profiles directly in their browser (`IndexedDB`) — so sharing your link never leaks your UID or overwrites a friend's data.
 
-## What Makes GenShensei Web-Ready
-- **Private Browser Vault per Visitor:** Uses browser `IndexedDB` (`genshensei_vault_db`) with multi-profile switching (`Main Account`, plus Friend profiles) and local snapshot backups. Zero personal files or UIDs are stored in the repository.
+## What Makes GenSensei Web-Ready
+- **Private Browser Vault per Visitor:** Uses browser `IndexedDB` (`gensensei_vault_db`) with multi-profile switching (`Main Account`, plus Friend profiles) and local snapshot backups. Zero personal files or UIDs are stored in the repository.
 - **Share with Friends (`#share=...` Links):**
   - Click **Share** in the sidebar, **Share Team** in the Boss Advisor / Team DPS Calculator, or **Share Build** inside any character modal to generate a compressed URL link.
   - Friends opening your link can inspect your Team DPS setup, view your Character Build, or load your Roster into a separate Friend Profile without touching their own Main Account.

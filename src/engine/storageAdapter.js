@@ -1,7 +1,7 @@
 /**
- * GenShensei Browser Vault Storage Adapter
+ * GenSensei Browser Vault Storage Adapter
  * ----------------------------------------
- * Privacy-first per-visitor persistence using IndexedDB (`genshensei_vault_db`)
+ * Privacy-first per-visitor persistence using IndexedDB (`gensensei_vault_db`)
  * with localStorage fallback so friends visiting your online website never
  * overwrite each other's builds, rosters, or profiles.
  *
@@ -40,7 +40,7 @@ export const DEFAULT_USER_PROFILE = {
   savedTeams: [],
 };
 
-const IDB_NAME = "genshensei_vault_db";
+const IDB_NAME = "gensensei_vault_db";
 const IDB_STORE = "kv";
 const PROFILE_KEY = "user_profile";
 const PROFILES_REG_KEY = "profiles_registry";
@@ -81,7 +81,7 @@ async function idbGet(key) {
     });
   } catch {
     try {
-      const raw = localStorage.getItem(`genshensei_${key}`);
+      const raw = localStorage.getItem(`gensensei_${key}`);
       return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
@@ -100,7 +100,7 @@ async function idbSet(key, val) {
     });
   } catch {
     try {
-      localStorage.setItem(`genshensei_${key}`, JSON.stringify(val));
+      localStorage.setItem(`gensensei_${key}`, JSON.stringify(val));
     } catch {
       // Ignore quota errors
     }
@@ -357,7 +357,7 @@ export async function createProfileSnapshot(reason = "manual", profileOverride =
   const rawJson = JSON.stringify(profile);
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const snap = {
-    name: `genshensei_${stamp}_${reason}.json`,
+    name: `gensensei_${stamp}_${reason}.json`,
     createdAt: new Date().toISOString(),
     sizeBytes: rawJson.length,
     ownedCount: Object.values(profile.ownedCharacters || {}).filter((c) => c?.owned).length,

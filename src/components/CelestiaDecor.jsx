@@ -220,7 +220,7 @@ export function CompanionSticker({ message, mood = "cheer", compact = false }) {
   return (
     <div className={`celestia-companion ${compact ? "compact" : ""} mood-${mood}`}>
       <div className="companion-sticker-wrap">
-        <img src={celestiaSticker} alt="GenShensei Astral Guide" className="companion-sticker-img" />
+        <img src={celestiaSticker} alt="GenSensei Astral Guide" className="companion-sticker-img" />
       </div>
       {message && <div className="companion-bubble">{message}</div>}
     </div>
@@ -230,7 +230,7 @@ export function CompanionSticker({ message, mood = "cheer", compact = false }) {
 function readCollapseStore() {
   try {
     return JSON.parse(
-      localStorage.getItem("genshensei_collapsed_map") ||
+      localStorage.getItem("gensensei_collapsed_map") ||
       localStorage.getItem("celestia_collapsed_map") ||
       "{}"
     );
@@ -271,7 +271,7 @@ export function CollapsibleCard({
         const store = readCollapseStore();
         store[id] = next;
         try {
-          localStorage.setItem("genshensei_collapsed_map", JSON.stringify(store));
+          localStorage.setItem("gensensei_collapsed_map", JSON.stringify(store));
         } catch {
           // Ignore storage errors
         }
@@ -288,7 +288,7 @@ export function CollapsibleCard({
       const store = readCollapseStore();
       store[id] = next;
       try {
-        localStorage.setItem("genshensei_collapsed_map", JSON.stringify(store));
+        localStorage.setItem("gensensei_collapsed_map", JSON.stringify(store));
       } catch {
         // Ignore storage errors
       }

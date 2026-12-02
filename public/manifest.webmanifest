@@ -1,6 +1,6 @@
 {
-  "name": "GenShensei — Genshin Build & Encounter Advisor",
-  "short_name": "GenShensei",
+  "name": "GenSensei — Genshin Build & Encounter Advisor",
+  "short_name": "GenSensei",
   "description": "Online Genshin Impact build optimizer, team DPS calculator, and encounter advisor.",
   "start_url": "/",
   "scope": "/",

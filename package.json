@@ -1,8 +1,8 @@
 {
-  "name": "genshensei",
+  "name": "gensensei",
   "private": true,
   "version": "1.0.0",
-  "description": "GenShensei — Online Genshin Impact build optimizer, team DPS calculator, farming planner, and friend sharing hub.",
+  "description": "GenSensei — Online Genshin Impact build optimizer, team DPS calculator, farming planner, and friend sharing hub.",
   "type": "module",
   "scripts": {
     "dev": "vite",

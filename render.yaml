@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: genshensei
+    name: gensensei
     runtime: node
     plan: free
     buildCommand: npm ci && npm run build

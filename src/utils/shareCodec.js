@@ -79,7 +79,7 @@ export async function createShareUrl(payload) {
   const base =
     typeof window !== "undefined"
       ? `${window.location.origin}${window.location.pathname}`
-      : "https://genshensei.app/";
+      : "https://gensensei.app/";
   return `${base}#share=${token}`;
 }
 
