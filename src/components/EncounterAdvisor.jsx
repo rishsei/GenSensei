@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Search, Shield, AlertTriangle, CheckCircle2, Sparkles, Trophy,
-  Heart, Layers, ArrowRightLeft, ChevronsUpDown, Plus, Trash2, Users, Flame, Wrench, Share2
+  Heart, Layers, ArrowRightLeft, ChevronsUpDown, Plus, Trash2, Users, Flame, Wrench, Share2, Info, X
 } from "lucide-react";
 import { analyzeEncounter, analyzeImaginariumTheater } from "../engine/teamMatcher.js";
 import {
@@ -9,9 +9,32 @@ import {
   applyArtifactSwapToProfile,
   solveMultiTeamLoadouts,
 } from "../engine/artifactOptimizer.js";
-import { ElementIcon, CompanionSticker, CollapsibleCard, broadcastGroupCollapse, normalizeElement } from "./CelestiaDecor.jsx";
+import { ElementIcon, CompanionSticker, CollapsibleCard, ModalPortal, broadcastGroupCollapse, normalizeElement } from "./CelestiaDecor.jsx";
 import { CuratedBossDossier, ComboSequence } from "./GuideBlocks.jsx";
 import { formatGoodStatKey, formatRoleLabel, formatSourceLabel } from "../utils/formatters.js";
+
+function normalizeBossSlug(str) {
+  return String(str || "")
+    .replace(/\s+x\d+$/i, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "");
+}
+
+function findMatchingBossForEnemy(enemyName, gameData) {
+  const cleanKey = normalizeBossSlug(enemyName);
+  if (!cleanKey || !gameData?.bosses) return null;
+  const list = Object.values(gameData.bosses);
+  return (
+    list.find((b) => normalizeBossSlug(b.name) === cleanKey || normalizeBossSlug(b.id) === cleanKey) ||
+    (cleanKey.length >= 6
+      ? list.find((b) => {
+          const bk = normalizeBossSlug(b.name);
+          return bk.length >= 6 && (bk.includes(cleanKey) || cleanKey.includes(bk));
+        })
+      : null)
+  );
+}
 
 function TeamSlotsGrid({ members, onOpenChar }) {
   return (
@@ -66,6 +89,7 @@ export default function EncounterAdvisor({ gameData, userProfile, initialSelecte
   const [swapPreviewTeamKey, setSwapPreviewTeamKey] = useState(null);
   const [comboPreviewTeamKey, setComboPreviewTeamKey] = useState(null);
   const [multiPairAllocIdx, setMultiPairAllocIdx] = useState(null);
+  const [inspectingEnemy, setInspectingEnemy] = useState(null);
   const [customTeamName, setCustomTeamName] = useState("");
   const [customSlots, setCustomSlots] = useState(["", "", "", ""]);
   const analysisPaneRef = useRef(null);
@@ -386,21 +410,118 @@ export default function EncounterAdvisor({ gameData, userProfile, initialSelecte
                 </div>
               )}
 
-              {selected.chambers?.length > 0 && (
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 8, marginTop: 12 }}>
-                  {selected.chambers.map((chm, idx) => (
-                    <div key={idx} style={{ background: "var(--bg-elev)", padding: 8, borderRadius: 8, fontSize: 12 }}>
-                      <strong style={{ color: "var(--gold)" }}>{chm.half}</strong>
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
-                        {chm.enemies.map((en, j) => (
-                          <div key={j} style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                            {en.imageUrl && <img src={en.imageUrl} alt={en.name} style={{ width: 22, height: 22, borderRadius: 4 }} />}
-                            <span>{en.name}</span>
-                          </div>
-                        ))}
-                      </div>
+              {selected.chambers?.length > 0 && (() => {
+                const floorMatch = String(selected.id || "").match(/floor-(\d+)/i);
+                const floorPrefix = floorMatch ? `${floorMatch[1]}-` : "";
+                return (
+                  <div style={{ marginTop: 12 }}>
+                    <div className="muted" style={{ fontSize: 11.5, marginBottom: 6 }}>
+                      Chamber Enemies (click any boss or enemy for weakness, mechanics &amp; counter tactics):
                     </div>
-                  ))}
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 8 }}>
+                      {selected.chambers.map((chm, idx) => {
+                        const chamberTag = floorPrefix ? `${floorPrefix}${Math.floor(idx / 2) + 1} · ${chm.half}` : chm.half;
+                        return (
+                          <div key={idx} style={{ background: "var(--bg-elev)", padding: 8, borderRadius: 8, fontSize: 12, border: "1px solid var(--border)" }}>
+                            <strong style={{ color: "var(--gold)" }}>{chamberTag}</strong>
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
+                              {chm.enemies.map((en, j) => {
+                                const bossMatch = findMatchingBossForEnemy(en.name, gameData);
+                                return (
+                                  <button
+                                    key={j}
+                                    type="button"
+                                    className="btn btn-sm"
+                                    onClick={() =>
+                                      setInspectingEnemy({
+                                        name: en.name,
+                                        imageUrl: en.imageUrl || bossMatch?.imageUrl,
+                                        stageLabel: chamberTag,
+                                        halfKey: chm.half,
+                                        boss: bossMatch,
+                                      })
+                                    }
+                                    title={bossMatch ? `View mechanics & counter tactics for ${bossMatch.name}` : `View stage counters for ${en.name}`}
+                                    style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      gap: 6,
+                                      padding: "4px 8px",
+                                      fontSize: 11.5,
+                                      borderColor: bossMatch ? "var(--border-gold)" : "var(--border)",
+                                    }}
+                                  >
+                                    {(en.imageUrl || bossMatch?.imageUrl) && (
+                                      <img
+                                        src={en.imageUrl || bossMatch?.imageUrl}
+                                        alt=""
+                                        style={{ width: 22, height: 22, borderRadius: 4, objectFit: "cover" }}
+                                      />
+                                    )}
+                                    <span>{en.name}</span>
+                                    <Info size={12} color={bossMatch ? "var(--gold)" : "var(--text-muted)"} />
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {selected.isEndgame && selected.bossEnemies?.length > 0 && (
+                <div style={{ marginTop: 12 }}>
+                  <div className="muted" style={{ fontSize: 11.5, marginBottom: 6 }}>
+                    Featured Stage Bosses (click any boss for weakness, mechanics &amp; counter tactics):
+                  </div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    {selected.bossEnemies.map((be, idx) => {
+                      const bName = be?.name || String(be);
+                      const bossMatch = findMatchingBossForEnemy(bName, gameData);
+                      const stageKey = selected.stageMechanics?.[`Stage ${idx + 1}`] ? `Stage ${idx + 1}` : null;
+                      return (
+                        <button
+                          key={`${bName}-${idx}`}
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() =>
+                            setInspectingEnemy({
+                              name: bName,
+                              imageUrl: be?.imageUrl || bossMatch?.imageUrl,
+                              stageLabel: stageKey || `${selected.mode || "Stage"} Boss`,
+                              stageKey,
+                              boss: bossMatch,
+                            })
+                          }
+                          title={bossMatch ? `View mechanics & counter tactics for ${bossMatch.name}` : `View enemy info for ${bName}`}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 7,
+                            padding: "5px 10px",
+                            fontSize: 12,
+                            borderColor: bossMatch ? "var(--border-gold)" : "var(--border)",
+                          }}
+                        >
+                          {(be?.imageUrl || bossMatch?.imageUrl) && (
+                            <img
+                              src={be?.imageUrl || bossMatch?.imageUrl}
+                              alt=""
+                              style={{ width: 24, height: 24, borderRadius: 5, objectFit: "cover" }}
+                            />
+                          )}
+                          <span style={{ fontWeight: 600 }}>
+                            {stageKey ? `${stageKey}: ` : ""}
+                            {bName}
+                          </span>
+                          <Info size={13} color={bossMatch ? "var(--gold)" : "var(--text-muted)"} />
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 
@@ -606,8 +727,36 @@ export default function EncounterAdvisor({ gameData, userProfile, initialSelecte
                             <span className="badge num" style={{ fontSize: 10.5 }}>Build {side.team.avgBuildScore}%</span>
                           </div>
                           {side.enemies?.length > 0 && (
-                            <div className="muted" style={{ fontSize: 11, marginBottom: 6 }}>
-                              vs {side.enemies.join(", ")}
+                            <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 4, fontSize: 11, marginBottom: 6 }}>
+                              <span className="muted">vs</span>
+                              {side.enemies.map((enName, eIdx) => {
+                                const bm = findMatchingBossForEnemy(enName, gameData);
+                                return (
+                                  <button
+                                    key={`${enName}-${eIdx}`}
+                                    type="button"
+                                    className="btn btn-sm"
+                                    style={{
+                                      padding: "1px 6px",
+                                      fontSize: 10.5,
+                                      borderColor: bm ? "var(--border-gold)" : "var(--border)",
+                                    }}
+                                    onClick={() =>
+                                      setInspectingEnemy({
+                                        name: enName,
+                                        imageUrl: bm?.imageUrl,
+                                        stageLabel: side.label,
+                                        halfKey: selected.halfMechanics?.[side.label] ? side.label : undefined,
+                                        stageKey: selected.stageMechanics?.[side.label] ? side.label : undefined,
+                                        boss: bm,
+                                      })
+                                    }
+                                    title={bm ? `View ${bm.name} weaknesses & mechanics` : `View stage info for ${enName}`}
+                                  >
+                                    {enName}
+                                  </button>
+                                );
+                              })}
                             </div>
                           )}
                           <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>{side.team.name}</div>
@@ -1007,6 +1156,123 @@ export default function EncounterAdvisor({ gameData, userProfile, initialSelecte
           </div>
         )}
       </div>
+
+      {inspectingEnemy && (() => {
+        const b = inspectingEnemy.boss;
+        const stageMech =
+          (inspectingEnemy.stageKey && selected?.stageMechanics?.[inspectingEnemy.stageKey]?.mechanics) ||
+          (inspectingEnemy.halfKey && selected?.halfMechanics?.[inspectingEnemy.halfKey]?.mechanics) ||
+          null;
+        const activeMech = b?.mechanics || stageMech || {};
+        const halfDisorder =
+          inspectingEnemy.halfKey === "First Half"
+            ? selected?.curatedGuide?.disorder?.firstHalf
+            : inspectingEnemy.halfKey === "Second Half"
+            ? selected?.curatedGuide?.disorder?.secondHalf
+            : null;
+        const hasDossier = b && ((b.curatedGuide?.tactics?.length || 0) > 0 || (b.curatedGuide?.bring?.length || 0) > 0 || (b.curatedGuide?.resProfile?.length || 0) > 0);
+
+        return (
+          <ModalPortal>
+            <div className="modal-backdrop" onClick={() => setInspectingEnemy(null)}>
+              <div className="modal-box" style={{ maxWidth: 740 }} onClick={(e) => e.stopPropagation()}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 12 }}>
+                  <div style={{ display: "flex", gap: 12, alignItems: "center", minWidth: 0 }}>
+                    {(inspectingEnemy.imageUrl || b?.imageUrl) && (
+                      <img
+                        src={inspectingEnemy.imageUrl || b?.imageUrl}
+                        alt={b?.name || inspectingEnemy.name}
+                        style={{ width: 58, height: 58, borderRadius: 10, objectFit: "cover", border: "1px solid var(--border-gold)", flexShrink: 0 }}
+                      />
+                    )}
+                    <div style={{ minWidth: 0 }}>
+                      <h3 style={{ margin: 0, color: "var(--gold)" }}>{b?.name || inspectingEnemy.name}</h3>
+                      <div className="muted" style={{ fontSize: 12, marginTop: 3 }}>
+                        {b?.type || "Endgame Stage Enemy"}
+                        {inspectingEnemy.stageLabel ? ` · ${selected?.name || ""} (${inspectingEnemy.stageLabel})` : ""}
+                      </div>
+                    </div>
+                  </div>
+                  <button type="button" className="btn btn-sm" onClick={() => setInspectingEnemy(null)} aria-label="Close boss details">
+                    <X size={14} />
+                  </button>
+                </div>
+
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
+                  {(b?.immuneElements || activeMech.immuneElements || []).map((el) => (
+                    <span key={el} className="badge badge-blacklist" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                      <ElementIcon element={el} size={12} /> Immune: {el.toUpperCase()}
+                    </span>
+                  ))}
+                  {(b?.highResistanceElements || activeMech.highResistanceElements || []).map((el) => (
+                    <span key={el} className="badge badge-underbuilt" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                      <ElementIcon element={el} size={12} /> High RES: {el.toUpperCase()}
+                    </span>
+                  ))}
+                  {(activeMech.requiredAnyElements || []).length > 0 && (
+                    <span className="badge badge-underbuilt" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                      {activeMech.requiredAnyElements.map((e) => (
+                        <ElementIcon key={e} element={e} size={12} />
+                      ))}
+                      <span>Counter / Weakness: {activeMech.requiredAnyElements.map((e) => e.toUpperCase()).join(" / ")}</span>
+                    </span>
+                  )}
+                  {(b?.recommendedElements || activeMech.favoredElements || []).map((el) => (
+                    <span key={el} className="badge badge-ready" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                      <ElementIcon element={el} size={12} /> Favors: {el.toUpperCase()}
+                    </span>
+                  ))}
+                  {activeMech.needsShielder && <span className="badge badge-gold">Shielder Favored</span>}
+                  {activeMech.needsHealer && <span className="badge badge-gold">Healer Favored</span>}
+                  {activeMech.needsBowOrRanged && <span className="badge badge-gold">Bow / Ranged Needed</span>}
+                  {activeMech.needsNightsoul && <span className="badge badge-gold">Nightsoul Favored</span>}
+                  {activeMech.needsLunar && <span className="badge badge-gold">Lunar Favored</span>}
+                </div>
+
+                {halfDisorder && (
+                  <div className="tactic-card" style={{ marginBottom: 12 }}>
+                    <div className="tactic-title">{inspectingEnemy.halfKey} Ley Line Disorder</div>
+                    <div className="tactic-body">{halfDisorder}</div>
+                  </div>
+                )}
+
+                {hasDossier ? (
+                  <CuratedBossDossier boss={b} compact />
+                ) : (
+                  <div className="card" style={{ padding: 12, fontSize: 12.5 }}>
+                    <strong style={{ color: "var(--gold)", display: "block", marginBottom: 4 }}>
+                      Stage Enemy Summary
+                    </strong>
+                    <span className="muted">
+                      This encounter features standard/elite enemies without a standalone World or Weekly Boss page. Use the stage elemental counter badges and half disorder above when choosing your squad.
+                    </span>
+                  </div>
+                )}
+
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 14, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
+                  <div>
+                    {b && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary"
+                        onClick={() => {
+                          setSelectedId(b.id);
+                          setInspectingEnemy(null);
+                        }}
+                      >
+                        <Shield size={13} /> Open {b.name} Full Counter Teams
+                      </button>
+                    )}
+                  </div>
+                  <button type="button" className="btn btn-sm" onClick={() => setInspectingEnemy(null)}>
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          </ModalPortal>
+        );
+      })()}
     </div>
   );
 }
