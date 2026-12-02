@@ -12,6 +12,7 @@ import {
 
 export default function CloudLoginModal({
   userProfile,
+  profileState,
   cloudSession,
   onSignedIn,
   onProfilePulled,
@@ -29,7 +30,12 @@ export default function CloudLoginModal({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const hasLocalData = hasMeaningfulProfileData(userProfile);
+  const profileList = profileState?.profiles || [{ id: "default", name: "Main Account" }];
+  const activeProfileName =
+    profileList.find((p) => p.id === profileState?.activeId)?.name || "Main Account";
+  const hasLocalData =
+    hasMeaningfulProfileData(userProfile) ||
+    profileList.some((p) => (p.ownedCount || 0) > 0);
   const ownedCount = Object.values(userProfile?.ownedCharacters || {}).filter((c) => c?.owned).length;
   const wlCount = (userProfile?.whitelist || []).length;
   const blCount = (userProfile?.blacklist || []).length;
@@ -194,8 +200,9 @@ export default function CloudLoginModal({
                   <span className="badge badge-ready">Auto-Sync Active</span>
                 </div>
                 <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
-                  Current vault: <strong>{ownedCount}</strong> Characters · <strong>{wlCount}</strong> WL ·{" "}
-                  <strong>{wishCount}</strong> Wish · <strong>{blCount}</strong> BL
+                  <strong>{profileList.length}</strong> {profileList.length === 1 ? "Profile" : "Profiles"} synced · Active (
+                  <strong>{activeProfileName}</strong>): <strong>{ownedCount}</strong> Chars ·{" "}
+                  <strong>{wlCount}</strong> WL · <strong>{wishCount}</strong> Wish · <strong>{blCount}</strong> BL
                 </div>
                 {cloudSession.updatedAt && (
                   <div className="muted" style={{ fontSize: 11.5, marginTop: 3 }}>
@@ -216,7 +223,7 @@ export default function CloudLoginModal({
                 </button>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 2 }}>
-                <span className="muted" style={{ fontSize: 11.5 }}>Edits auto-sync in the background while signed in.</span>
+                <span className="muted" style={{ fontSize: 11.5 }}>All profiles &amp; edits auto-sync while signed in.</span>
                 <button type="button" className="btn btn-sm danger-btn" onClick={handleSignOut}>
                   <LogOut size={12} /> Sign Out
                 </button>
@@ -325,8 +332,8 @@ export default function CloudLoginModal({
                   />
                   <span>
                     {mode === "register"
-                      ? `Upload current browser data (${ownedCount} chars, ${wlCount} WL, ${wishCount} Wish, ${blCount} BL) into this new account.`
-                      : `Also merge current browser data (${ownedCount} chars, ${wlCount} WL) into cloud save (otherwise replaces local view; a local backup snapshot is saved first).`}
+                      ? `Upload all ${profileList.length} local ${profileList.length === 1 ? "profile" : "profiles"} (${ownedCount} chars, ${wlCount} WL, ${wishCount} Wish, ${blCount} BL on ${activeProfileName}) into this new account.`
+                      : `Also merge current browser data (${profileList.length} ${profileList.length === 1 ? "profile" : "profiles"}, ${ownedCount} chars on ${activeProfileName}) into cloud save (otherwise replaces local view; a local backup snapshot is saved first).`}
                   </span>
                 </label>
               )}

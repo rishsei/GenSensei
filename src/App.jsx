@@ -32,6 +32,8 @@ import {
   selectProfile,
   createProfile,
   deleteProfile,
+  listProfiles,
+  applyCloudVaultToIdb,
   getCloudSession,
   clearCloudSession,
   pullCloudProfileClient,
@@ -126,11 +128,18 @@ export default function App() {
         if (getCloudSession()?.token) {
           pullCloudProfileClient({ applyToLocal: false })
             .then(async (res) => {
-              const cloudTs = res.updatedAt || res.userProfile?.updatedAt || "";
-              const localTs = ud?.updatedAt || "";
-              if (res.userProfile && (!localTs || cloudTs > localTs)) {
-                const synced = await saveUserProfile(res.userProfile, { skipCloud: true });
-                setUserProfile(synced);
+              const cloudTs = res.updatedAt || res.vault?.updatedAt || res.userProfile?.updatedAt || "";
+              const localTimestamps = [
+                ud?.updatedAt || "",
+                ...((ps?.profiles || []).map((p) => p.updatedAt || "")),
+              ]
+                .filter(Boolean)
+                .sort();
+              const localMaxTs = localTimestamps[localTimestamps.length - 1] || "";
+              if (res.vault && (!localMaxTs || cloudTs > localMaxTs)) {
+                const applied = await applyCloudVaultToIdb(res.vault);
+                setUserProfile(applied.userProfile);
+                setProfileState(applied.profileState);
                 setSavingState("Cloud Synced");
               }
               if (res.session) setCloudSession(res.session);
@@ -189,6 +198,7 @@ export default function App() {
       const saved = await saveUserProfile(nextProfile, options);
       setUserProfile(saved);
       setStorageMode(getStorageMode());
+      listProfiles().then(setProfileState).catch(() => {});
       setSavingState(options.forceBackup ? "Saved + Backup" : "Saved");
     } catch (err) {
       setSavingState(`Save Error: ${err.message}`);
@@ -200,6 +210,7 @@ export default function App() {
     try {
       const res = await resetUserProfile(scope);
       setUserProfile(res.userProfile);
+      listProfiles().then(setProfileState).catch(() => {});
       if (resetUi) {
         try {
           localStorage.removeItem("gensensei_collapsed_map");
@@ -442,6 +453,7 @@ export default function App() {
                 onRestoreProfile={(up) => {
                   setUserProfile(up);
                   setSavingState("Restored");
+                  listProfiles().then(setProfileState).catch(() => {});
                 }}
                 onResetData={handleResetData}
                 onToggleList={handleToggleList}
@@ -511,6 +523,7 @@ export default function App() {
         {showCloudModal && (
           <CloudLoginModal
             userProfile={userProfile}
+            profileState={profileState}
             cloudSession={cloudSession}
             onSignedIn={(res) => {
               setCloudSession(res.session);

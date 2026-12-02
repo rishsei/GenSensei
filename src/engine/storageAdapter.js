@@ -46,6 +46,7 @@ const PROFILE_KEY = "user_profile";
 const PROFILES_REG_KEY = "profiles_registry";
 const BACKUPS_KEY = "backups";
 const CLOUD_SESSION_KEY = "gensensei_cloud_session";
+export const CLOUD_VAULT_FORMAT = "GENSENSEI_VAULT_V2";
 
 let enkaProxyAvailable = false;
 let activeBrowserProfileId = "default";
@@ -105,6 +106,25 @@ async function idbSet(key, val) {
     } catch {
       // Ignore quota errors
     }
+  }
+}
+
+async function idbDel(key) {
+  try {
+    const db = await openIdb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    // Ignore IDB delete error
+  }
+  try {
+    localStorage.removeItem(`gensensei_${key}`);
+  } catch {
+    // Ignore fallback delete error
   }
 }
 
@@ -190,6 +210,9 @@ export async function selectProfile(id) {
   await idbSet(PROFILES_REG_KEY, reg);
   const loaded = normalizeProfileShape((await idbGet(idbProfileKey(id))) || DEFAULT_USER_PROFILE);
   const summary = await listProfiles();
+  if (getCloudSession()?.token) {
+    scheduleAutoCloudPush();
+  }
   return { ...summary, userProfile: loaded };
 }
 
@@ -206,13 +229,16 @@ export async function createProfile({ name = "Friend Account", cloneCurrent = fa
     ? normalizeProfileShape({ ...initialProfile, updatedAt: new Date().toISOString() })
     : cloneCurrent
     ? normalizeProfileShape((await idbGet(idbProfileKey())) || DEFAULT_USER_PROFILE)
-    : normalizeProfileShape(DEFAULT_USER_PROFILE);
+    : normalizeProfileShape({ ...DEFAULT_USER_PROFILE, updatedAt: new Date().toISOString() });
   await idbSet(idbProfileKey(newId), cur);
   reg.profiles.push({ id: newId, name: cleanName });
   reg.activeId = newId;
   activeBrowserProfileId = newId;
   await idbSet(PROFILES_REG_KEY, reg);
   const summary = await listProfiles();
+  if (getCloudSession()?.token) {
+    scheduleAutoCloudPush();
+  }
   return { ...summary, userProfile: cur };
 }
 
@@ -223,8 +249,12 @@ export async function deleteProfile(id) {
   if (reg.activeId === id) reg.activeId = "default";
   activeBrowserProfileId = reg.activeId;
   await idbSet(PROFILES_REG_KEY, reg);
+  await idbDel(idbProfileKey(id));
   const loaded = normalizeProfileShape((await idbGet(idbProfileKey())) || DEFAULT_USER_PROFILE);
   const summary = await listProfiles();
+  if (getCloudSession()?.token) {
+    scheduleAutoCloudPush();
+  }
   return { ...summary, userProfile: loaded };
 }
 
@@ -277,11 +307,11 @@ export async function loadAppBootstrap() {
     }
   }
 
-  const [hasProxy, profileState, stored] = await Promise.all([
+  const [hasProxy, profileState] = await Promise.all([
     probeEnkaAvailability(),
     listProfiles(),
-    idbGet(idbProfileKey()),
   ]);
+  const stored = await idbGet(idbProfileKey(profileState.activeId));
   const userProfile = normalizeProfileShape(stored || DEFAULT_USER_PROFILE);
   return { mode: hasProxy ? "web-proxy" : "browser", gameData, userProfile, profileState };
 }
@@ -609,6 +639,122 @@ export function hasMeaningfulProfileData(profile) {
   );
 }
 
+export function unpackCloudVaultPayload(raw) {
+  if (raw && typeof raw === "object" && raw.format === CLOUD_VAULT_FORMAT && raw.profileData && typeof raw.profileData === "object") {
+    const seen = new Set();
+    const profiles = [];
+    for (const entry of Array.isArray(raw.profiles) ? raw.profiles : []) {
+      const id = String(entry?.id || "").trim();
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      profiles.push({
+        id,
+        name: String(entry?.name || (id === "default" ? "Main Account" : id)).trim().slice(0, 40) || id,
+      });
+    }
+    if (!seen.has("default")) {
+      profiles.unshift({ id: "default", name: "Main Account" });
+    }
+    const profileData = {};
+    for (const p of profiles) {
+      profileData[p.id] = normalizeProfileShape(raw.profileData[p.id] || DEFAULT_USER_PROFILE);
+    }
+    const activeId = profiles.some((p) => p.id === raw.activeId) ? raw.activeId : "default";
+    return {
+      format: CLOUD_VAULT_FORMAT,
+      updatedAt: raw.updatedAt || profileData[activeId]?.updatedAt || null,
+      activeId,
+      profiles,
+      profileData,
+    };
+  }
+
+  // Backward compatible with single-profile JSON (e.g. legacy accounts like furina_main)
+  const single = normalizeProfileShape(raw || DEFAULT_USER_PROFILE);
+  return {
+    format: CLOUD_VAULT_FORMAT,
+    updatedAt: single.updatedAt || null,
+    activeId: "default",
+    profiles: [{ id: "default", name: "Main Account" }],
+    profileData: { default: single },
+  };
+}
+
+export async function buildLocalCloudVaultPayload(activeProfileOverride = null) {
+  const reg = (await idbGet(PROFILES_REG_KEY)) || { activeId: "default", profiles: [{ id: "default", name: "Main Account" }] };
+  const profiles = Array.isArray(reg.profiles) && reg.profiles.length
+    ? reg.profiles.map((m) => ({ id: m.id, name: m.name }))
+    : [{ id: "default", name: "Main Account" }];
+  if (!profiles.some((p) => p.id === "default")) {
+    profiles.unshift({ id: "default", name: "Main Account" });
+  }
+  const activeId = profiles.some((p) => p.id === reg.activeId) ? reg.activeId : "default";
+  const profileData = {};
+  for (const m of profiles) {
+    if (m.id === activeId && activeProfileOverride) {
+      profileData[m.id] = normalizeProfileShape(activeProfileOverride);
+    } else {
+      profileData[m.id] = normalizeProfileShape((await idbGet(idbProfileKey(m.id))) || DEFAULT_USER_PROFILE);
+    }
+  }
+  return {
+    format: CLOUD_VAULT_FORMAT,
+    updatedAt: new Date().toISOString(),
+    activeId,
+    profiles,
+    profileData,
+  };
+}
+
+export async function applyCloudVaultToIdb(rawVault) {
+  const vault = unpackCloudVaultPayload(rawVault);
+  const prevReg = (await idbGet(PROFILES_REG_KEY)) || { activeId: "default", profiles: [] };
+  const nextIds = new Set(vault.profiles.map((p) => p.id));
+  for (const old of prevReg.profiles || []) {
+    if (old?.id && old.id !== "default" && !nextIds.has(old.id)) {
+      await idbDel(idbProfileKey(old.id));
+    }
+  }
+  for (const p of vault.profiles) {
+    await idbSet(idbProfileKey(p.id), vault.profileData[p.id] || normalizeProfileShape(DEFAULT_USER_PROFILE));
+  }
+  await idbSet(PROFILES_REG_KEY, { activeId: vault.activeId, profiles: vault.profiles });
+  activeBrowserProfileId = vault.activeId;
+  const profileState = await listProfiles();
+  const userProfile = vault.profileData[vault.activeId] || normalizeProfileShape(DEFAULT_USER_PROFILE);
+  return { vault, profileState, userProfile };
+}
+
+function hasMeaningfulVaultData(vault) {
+  return Object.values(vault?.profileData || {}).some((p) => hasMeaningfulProfileData(p));
+}
+
+function mergeLocalVaultIntoCloudVault(cloudVault, localVault) {
+  const merged = unpackCloudVaultPayload(cloudVault);
+  const local = unpackCloudVaultPayload(localVault);
+
+  const cloudActive = merged.profileData[merged.activeId] || normalizeProfileShape(DEFAULT_USER_PROFILE);
+  const localActive = local.profileData[local.activeId] || normalizeProfileShape(DEFAULT_USER_PROFILE);
+  if (hasMeaningfulProfileData(localActive)) {
+    merged.profileData[merged.activeId] = mergeUserProfiles(cloudActive, localActive).merged;
+  }
+
+  for (const lp of local.profiles) {
+    if (lp.id === local.activeId) continue;
+    const lpData = local.profileData[lp.id];
+    if (!hasMeaningfulProfileData(lpData)) continue;
+    let targetId = lp.id;
+    let suffix = 2;
+    while (merged.profiles.some((p) => p.id === targetId)) {
+      targetId = `${lp.id}-${suffix++}`;
+    }
+    merged.profiles.push({ id: targetId, name: lp.name });
+    merged.profileData[targetId] = normalizeProfileShape(lpData);
+  }
+  merged.updatedAt = new Date().toISOString();
+  return merged;
+}
+
 export async function probeCloudStatus() {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 2000);
@@ -625,10 +771,15 @@ export async function probeCloudStatus() {
 }
 
 export async function registerCloudAccountClient({ username, pin, includeLocal = true }) {
-  const localProfile = normalizeProfileShape((await idbGet(idbProfileKey())) || DEFAULT_USER_PROFILE);
-  const initialProfile = includeLocal
-    ? localProfile
-    : normalizeProfileShape({ ...DEFAULT_USER_PROFILE, updatedAt: new Date().toISOString() });
+  const initialVault = includeLocal
+    ? await buildLocalCloudVaultPayload()
+    : {
+        format: CLOUD_VAULT_FORMAT,
+        updatedAt: new Date().toISOString(),
+        activeId: "default",
+        profiles: [{ id: "default", name: "Main Account" }],
+        profileData: { default: normalizeProfileShape({ ...DEFAULT_USER_PROFILE, updatedAt: new Date().toISOString() }) },
+      };
 
   const resp = await fetch("/api/cloud-auth", {
     method: "POST",
@@ -638,7 +789,7 @@ export async function registerCloudAccountClient({ username, pin, includeLocal =
       action: "register",
       username,
       pin,
-      initialProfile,
+      initialProfile: initialVault,
     }),
   });
   const data = await resp.json().catch(() => ({}));
@@ -646,16 +797,14 @@ export async function registerCloudAccountClient({ username, pin, includeLocal =
     throw new Error(data.error || `Registration failed (HTTP ${resp.status})`);
   }
 
-  const normalized = normalizeProfileShape(data.profile || initialProfile);
-  await idbSet(idbProfileKey(), normalized);
+  const { profileState, userProfile } = await applyCloudVaultToIdb(data.profile || initialVault);
   const session = setCloudSession({
     username: data.username,
     token: data.token,
     updatedAt: data.updatedAt,
     provider: data.provider,
   });
-  const profileState = await listProfiles();
-  return { session, userProfile: normalized, profileState };
+  return { session, userProfile, profileState };
 }
 
 export async function loginCloudAccountClient({ username, pin, mergeLocal = false }) {
@@ -674,20 +823,17 @@ export async function loginCloudAccountClient({ username, pin, mergeLocal = fals
     throw new Error(data.error || `Sign in failed (HTTP ${resp.status})`);
   }
 
-  const localProfile = normalizeProfileShape((await idbGet(idbProfileKey())) || DEFAULT_USER_PROFILE);
-  if (hasMeaningfulProfileData(localProfile)) {
-    await createProfileSnapshot("pre-cloud-signin", localProfile);
+  const localVault = await buildLocalCloudVaultPayload();
+  if (hasMeaningfulProfileData(localVault.profileData[localVault.activeId])) {
+    await createProfileSnapshot("pre-cloud-signin", localVault.profileData[localVault.activeId]);
   }
 
-  const cloudProfile = normalizeProfileShape(data.profile || DEFAULT_USER_PROFILE);
-  let nextProfile = cloudProfile;
-  let updatedAt = data.updatedAt || cloudProfile.updatedAt || new Date().toISOString();
+  const cloudVault = unpackCloudVaultPayload(data.profile || DEFAULT_USER_PROFILE);
+  const shouldMerge = mergeLocal && hasMeaningfulVaultData(localVault);
+  const nextVault = shouldMerge ? mergeLocalVaultIntoCloudVault(cloudVault, localVault) : cloudVault;
+  let updatedAt = data.updatedAt || nextVault.updatedAt || new Date().toISOString();
 
-  if (mergeLocal && hasMeaningfulProfileData(localProfile)) {
-    nextProfile = mergeUserProfiles(cloudProfile, localProfile).merged;
-  }
-
-  await idbSet(idbProfileKey(), nextProfile);
+  const { profileState, userProfile } = await applyCloudVaultToIdb(nextVault);
   const session = setCloudSession({
     username: data.username,
     token: data.token,
@@ -695,19 +841,18 @@ export async function loginCloudAccountClient({ username, pin, mergeLocal = fals
     provider: data.provider,
   });
 
-  if (mergeLocal && hasMeaningfulProfileData(localProfile)) {
-    const pushed = await pushCloudProfileClient(nextProfile);
+  if (shouldMerge) {
+    const pushed = await pushCloudProfileClient(userProfile);
     updatedAt = pushed.updatedAt || updatedAt;
   }
 
-  const profileState = await listProfiles();
-  return { session: getCloudSession() || session, userProfile: nextProfile, profileState };
+  return { session: getCloudSession() || session, userProfile, profileState };
 }
 
-export async function pushCloudProfileClient(profileOverride = null) {
+export async function pushCloudProfileClient(activeProfileOverride = null) {
   const session = getCloudSession();
   if (!session?.token) throw new Error("Not signed in to a cloud account.");
-  const payload = normalizeProfileShape(profileOverride || (await idbGet(idbProfileKey())) || DEFAULT_USER_PROFILE);
+  const vaultPayload = await buildLocalCloudVaultPayload(activeProfileOverride);
 
   const resp = await fetch("/api/cloud-profile", {
     method: "PUT",
@@ -716,7 +861,7 @@ export async function pushCloudProfileClient(profileOverride = null) {
       Authorization: `Bearer ${session.token}`,
     },
     cache: "no-store",
-    body: JSON.stringify({ profile: payload }),
+    body: JSON.stringify({ profile: vaultPayload }),
   });
   const data = await resp.json().catch(() => ({}));
   if (resp.status === 401) {
@@ -754,15 +899,22 @@ export async function pullCloudProfileClient({ applyToLocal = true } = {}) {
     throw new Error(data.error || `Cloud sync download failed (HTTP ${resp.status})`);
   }
 
-  const cloudProfile = normalizeProfileShape(data.profile || DEFAULT_USER_PROFILE);
+  const vault = unpackCloudVaultPayload(data.profile || DEFAULT_USER_PROFILE);
+  let profileState;
+  let userProfile;
   if (applyToLocal) {
-    await idbSet(idbProfileKey(), cloudProfile);
+    const applied = await applyCloudVaultToIdb(vault);
+    profileState = applied.profileState;
+    userProfile = applied.userProfile;
+  } else {
+    profileState = { activeId: vault.activeId, profiles: vault.profiles };
+    userProfile = vault.profileData[vault.activeId];
   }
+
   const updatedSession = setCloudSession({
     ...session,
-    updatedAt: data.updatedAt || cloudProfile.updatedAt || session.updatedAt,
+    updatedAt: data.updatedAt || vault.updatedAt || session.updatedAt,
     provider: data.provider || session.provider,
   });
-  const profileState = await listProfiles();
-  return { session: updatedSession, userProfile: cloudProfile, profileState, updatedAt: data.updatedAt };
+  return { session: updatedSession, vault, userProfile, profileState, updatedAt: data.updatedAt };
 }

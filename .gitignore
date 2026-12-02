@@ -9,3 +9,6 @@ scrapers/__pycache__/
 .netlify/
 .local-cloud/
 .DS_Store
+
+.vercel
+.env*
