@@ -417,10 +417,105 @@ export async function syncUidShowcase(uid, gameData = null, currentProfile = nul
     nickname: mapped.nickname,
     ar: mapped.ar,
     updatedCount: mapped.updatedCount,
+    addedCount: mapped.addedCount,
+    updatedExistingCount: mapped.updatedExistingCount,
+    totalOwned: mapped.totalOwned,
     updatedNames: mapped.updatedNames,
     diffs: mapped.diffs,
     userProfile: saved,
   };
+}
+
+/**
+ * Incrementally merge an incoming GenSensei / CELESTIA profile backup onto the
+ * existing profile: preserves previous owned characters, adds new characters,
+ * and updates characters present in both payloads.
+ */
+export function mergeUserProfiles(existingProfile, incomingProfile) {
+  const cur = normalizeProfileShape(existingProfile);
+  const inc = normalizeProfileShape(incomingProfile);
+
+  const mergedOwned = { ...cur.ownedCharacters };
+  let addedChars = 0;
+  let updatedChars = 0;
+  for (const [cid, incEntry] of Object.entries(inc.ownedCharacters || {})) {
+    if (!incEntry) continue;
+    const prev = mergedOwned[cid];
+    if (prev?.owned) updatedChars += 1;
+    else if (incEntry.owned) addedChars += 1;
+    mergedOwned[cid] = {
+      ...(prev || {}),
+      ...incEntry,
+      owned: Boolean((prev && prev.owned) || incEntry.owned),
+      talents: {
+        ...(prev?.talents || {}),
+        ...(incEntry.talents || {}),
+      },
+      stats:
+        incEntry.stats && Object.keys(incEntry.stats).length > 0
+          ? incEntry.stats
+          : (prev?.stats || {}),
+      goodArtifacts:
+        Array.isArray(incEntry.goodArtifacts) && incEntry.goodArtifacts.length > 0
+          ? incEntry.goodArtifacts
+          : (prev?.goodArtifacts || []),
+    };
+  }
+
+  const bl = Array.from(new Set([...(cur.blacklist || []), ...(inc.blacklist || [])]));
+  const blSet = new Set(bl);
+  const wl = Array.from(new Set([...(cur.whitelist || []), ...(inc.whitelist || [])])).filter((id) => !blSet.has(id));
+  const wish = Array.from(new Set([...(cur.wishlist || []), ...(inc.wishlist || [])])).filter((id) => !blSet.has(id));
+
+  const seenTeamKeys = new Set();
+  const savedTeams = [];
+  for (const t of [...(cur.savedTeams || []), ...(inc.savedTeams || [])]) {
+    if (!t) continue;
+    const key = t.id || t.name;
+    if (seenTeamKeys.has(key)) continue;
+    seenTeamKeys.add(key);
+    savedTeams.push(t);
+  }
+
+  const totalOwned = Object.values(mergedOwned).filter((c) => c?.owned).length;
+  const merged = normalizeProfileShape({
+    ...cur,
+    preferences: {
+      ...cur.preferences,
+      ...inc.preferences,
+      lastUid: inc.preferences?.lastUid || cur.preferences?.lastUid || "",
+      farmingCompletedIds: Array.from(
+        new Set([...(cur.preferences?.farmingCompletedIds || []), ...(inc.preferences?.farmingCompletedIds || [])])
+      ),
+      farmingOverrides: {
+        ...(cur.preferences?.farmingOverrides || {}),
+        ...(inc.preferences?.farmingOverrides || {}),
+      },
+    },
+    pullBudget:
+      (inc.pullBudget?.primogems || inc.pullBudget?.fates || inc.pullBudget?.charPity)
+        ? inc.pullBudget
+        : cur.pullBudget,
+    ownedCharacters: mergedOwned,
+    artifactInventory:
+      (inc.artifactInventory || []).length > 0 ? inc.artifactInventory : cur.artifactInventory,
+    weaponInventory:
+      (inc.weaponInventory || []).length > 0 ? inc.weaponInventory : cur.weaponInventory,
+    materialInventory: {
+      ...(cur.materialInventory || {}),
+      ...(inc.materialInventory || {}),
+    },
+    buildPresets: {
+      ...(cur.buildPresets || {}),
+      ...(inc.buildPresets || {}),
+    },
+    whitelist: wl,
+    blacklist: bl,
+    wishlist: wish,
+    savedTeams,
+  });
+
+  return { merged, addedChars, updatedChars, totalOwned };
 }
 
 function alkaProxySet() {

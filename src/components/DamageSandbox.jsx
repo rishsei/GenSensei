@@ -381,7 +381,7 @@ export default function DamageSandbox({ gameData, userProfile, initialTeamIds = 
         <div>
           <h2>Team Damage &amp; Rotation DPS Lab</h2>
           <p>
-            Calculates true in-game single-hit (Non-Crit / CRIT / Avg) and full rotation DPS using scraped Lv.1–13 Talent Multipliers, Enemy DEF/RES, Reactions, and What-If C0–C6 / R1–R5 overrides.
+            Calculates true in-game single-hit (Non-Crit / CRIT / Avg) and full rotation DPS using Lv.1–13 Talent Multipliers, Enemy DEF/RES (KQM TCL), Reactions, and What-If C0–C6 / R1–R5 overrides.
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -425,7 +425,7 @@ export default function DamageSandbox({ gameData, userProfile, initialTeamIds = 
             >
               <option value="">Standard Abyss / Custom Enemy ({baseResPct}% RES)</option>
               {bossesWithRes.map((b) => (
-                <option key={b.id} value={b.id}>{b.name} (Scraped TCL RES)</option>
+                <option key={b.id} value={b.id}>{b.name} (KQM TCL RES)</option>
               ))}
             </select>
           </div>

@@ -15,7 +15,7 @@ import ArtifactsArchive from "./components/ArtifactsArchive.jsx";
 import ReferenceDatabase from "./components/ReferenceDatabase.jsx";
 import CharacterModal from "./components/CharacterModal.jsx";
 import ShareModal from "./components/ShareModal.jsx";
-import HowToUsePage, { WelcomeHowToModal } from "./components/HowToUsePage.jsx";
+import HowToUsePage, { WelcomeHowToModal, DonateModal } from "./components/HowToUsePage.jsx";
 import { CelestiaBackdrop } from "./components/CelestiaDecor.jsx";
 import {
   decodeShareToken,
@@ -47,6 +47,7 @@ export default function App() {
   const [modalTab, setModalTab] = useState("mybuild");
   const [sharedCharOverride, setSharedCharOverride] = useState(null);
   const [shareModal, setShareModal] = useState(null);
+  const [showDonateModal, setShowDonateModal] = useState(false);
   const [showWelcomePrompt, setShowWelcomePrompt] = useState(() => {
     try {
       const hasShareHash = typeof window !== "undefined" && window.location.hash.includes("share=");
@@ -191,14 +192,28 @@ export default function App() {
     });
   };
 
-  const handleBulkImport = (nextOwned, artifactInventory = null, weaponInventory = null, materialInventory = null) => {
+  const handleBulkImport = (
+    nextOwned,
+    artifactInventory = null,
+    weaponInventory = null,
+    materialInventory = null,
+    importFlags = {}
+  ) => {
+    const keepExistingMats = {
+      ...(userProfile.materialInventory || {}),
+      ...(materialInventory || {}),
+    };
     persistProfile(
       {
         ...userProfile,
         ownedCharacters: nextOwned,
-        artifactInventory: artifactInventory ?? userProfile.artifactInventory ?? [],
-        weaponInventory: weaponInventory ?? userProfile.weaponInventory ?? [],
-        materialInventory: materialInventory ?? userProfile.materialInventory ?? {},
+        artifactInventory: importFlags.hasArtifactsArray
+          ? artifactInventory
+          : (userProfile.artifactInventory ?? []),
+        weaponInventory: importFlags.hasWeaponsArray
+          ? weaponInventory
+          : (userProfile.weaponInventory ?? []),
+        materialInventory: keepExistingMats,
       },
       { forceBackup: true, reason: "pre-good-import" }
     );
@@ -340,6 +355,7 @@ export default function App() {
           onDeleteProfile={handleDeleteProfile}
           savingState={savingState}
           onOpenShare={openShareRoster}
+          onOpenDonate={() => setShowDonateModal(true)}
           onResetData={handleResetData}
           themeId={themeId}
           setThemeId={setThemeId}
@@ -438,10 +454,15 @@ export default function App() {
               <HowToUsePage
                 onNavigate={(tabId) => setActiveTab(tabId)}
                 onOpenShare={openShareRoster}
+                onOpenDonate={() => setShowDonateModal(true)}
               />
             )}
           </div>
         </main>
+
+        {showDonateModal && (
+          <DonateModal onClose={() => setShowDonateModal(false)} />
+        )}
 
         {showWelcomePrompt && !shareModal && !modalChar && (
           <WelcomeHowToModal

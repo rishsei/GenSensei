@@ -18,6 +18,7 @@ import {
   Flame,
   Plus,
   HelpCircle,
+  Heart,
 } from "lucide-react";
 
 export default function Sidebar({
@@ -31,6 +32,7 @@ export default function Sidebar({
   onDeleteProfile,
   savingState,
   onOpenShare,
+  onOpenDonate,
   onResetData,
   themeId,
   setThemeId,
@@ -343,9 +345,18 @@ export default function Sidebar({
             <strong className="num">{wlCount}/{wishCount}/{blCount}</strong>
           </div>
         </div>
-        <div style={{ marginTop: 2, paddingTop: 5, borderTop: "1px solid var(--border)", fontSize: 11, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+        <div style={{ marginTop: 2, paddingTop: 5, borderTop: "1px solid var(--border)", fontSize: 10.5, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{ padding: "2px 6px", fontSize: 10.5, borderColor: "var(--border-gold)", color: "var(--gold)" }}
+            onClick={() => onOpenDonate?.()}
+            title="Support GenSensei via UPI (rishsei@ybl)"
+          >
+            <Heart size={10} /> Donate
+          </button>
           <span style={{ color: savingState?.includes("Saving") || savingState?.includes("Resetting") ? "var(--amber)" : "var(--green)" }}>
-            Local Save: {savingState}
+            {savingState}
           </span>
           <button
             type="button"

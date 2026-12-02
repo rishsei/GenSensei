@@ -895,7 +895,7 @@ export default function CuratedCharacterGuide({
                 onClick={() => setShowRawKqm((v) => !v)}
                 style={{ width: "100%", justifyContent: "space-between" }}
               >
-                <span>Raw Scraped KQM Sections ({Object.keys(kqm.sections).length})</span>
+                <span>Reference KQM Sections ({Object.keys(kqm.sections).length})</span>
                 {showRawKqm ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
               </button>
               {showRawKqm && (

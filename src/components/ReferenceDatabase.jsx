@@ -109,9 +109,9 @@ export default function ReferenceDatabase({ gameData, userProfile, onOpenChar, o
     <div>
       <div className="page-header">
         <div>
-          <h2>Teams, Bosses &amp; Scraped Database</h2>
+          <h2>Teams, Bosses &amp; Reference Database</h2>
           <p>
-            100% strictly scraped reference data &amp; locally cached artwork from GenshinTrack, KeqingMains (+ TCL), and Game8.
+            Curated build references, bosses, materials, and teams sourced from KeqingMains (KQM TCL), Game8, and GenshinTrack.
           </p>
         </div>
       </div>

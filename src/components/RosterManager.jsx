@@ -9,6 +9,7 @@ import {
   syncUidShowcase,
   normalizeProfileShape,
   isCelestiaProfileJson,
+  mergeUserProfiles,
 } from "../engine/storageAdapter.js";
 import { ElementIcon, WeaponTypeIcon, ScoreRing, ModalPortal, CharSplashBackdrop, normalizeElement } from "./CelestiaDecor.jsx";
 
@@ -184,17 +185,17 @@ export default function RosterManager({
       const txt = await file.text();
       const parsed = JSON.parse(txt);
 
-      // Auto-detect exported GenSensei / CELESTIA full profile vs standard GOOD scanner file
+      // Auto-detect exported GenSensei / CELESTIA profile vs standard GOOD scanner file
+      // Always merge incrementally: preserve previous characters, add new, update existing.
       if (isCelestiaProfileJson(parsed)) {
-        const normalized = normalizeProfileShape(parsed);
+        const { merged, addedChars, updatedChars, totalOwned } = mergeUserProfiles(userProfile, parsed);
         if (onImportFullProfile) {
-          await onImportFullProfile(normalized);
+          await onImportFullProfile(merged);
         } else {
-          onRestoreProfile?.(normalized);
+          onRestoreProfile?.(merged);
         }
-        const ownedCt = Object.values(normalized.ownedCharacters || {}).filter((c) => c?.owned).length;
         setImportNotice(
-          `Imported full GenSensei profile backup: ${ownedCt} owned characters, ${normalized.whitelist.length} Whitelisted, ${normalized.wishlist.length} Wishlisted, ${normalized.artifactInventory.length} bag artifacts, ${normalized.weaponInventory.length} bag weapons.`
+          `Merged profile JSON: added ${addedChars} new, updated ${updatedChars} existing (${totalOwned} total owned preserved, ${merged.whitelist.length} Whitelisted, ${merged.wishlist.length} Wishlisted).`
         );
       } else {
         const {
@@ -202,15 +203,24 @@ export default function RosterManager({
           artifactInventory,
           weaponInventory,
           materialInventory,
-          importedChars,
+          hasWeaponsArray,
+          hasArtifactsArray,
+          hasMaterialsObj,
+          addedChars,
+          updatedChars,
+          totalOwned,
           importedWeapons,
           importedMaterials,
           calculatedCount,
           directStatsCount,
         } = importGoodJson(parsed, gameData, userProfile.ownedCharacters);
-        onBulkImport(nextOwned, artifactInventory, weaponInventory, materialInventory);
+        onBulkImport(nextOwned, artifactInventory, weaponInventory, materialInventory, {
+          hasWeaponsArray,
+          hasArtifactsArray,
+          hasMaterialsObj,
+        });
         setImportNotice(
-          `Imported GOOD data: ${importedChars} characters (${directStatsCount} direct stats, ${calculatedCount} calculated from gear), ${artifactInventory.length} unequipped 4★/5★ artifacts, ${importedWeapons} weapons, and ${importedMaterials} bag materials.`
+          `Imported GOOD data: added ${addedChars} new, updated ${updatedChars} existing (${totalOwned} total owned; ${directStatsCount} direct stats, ${calculatedCount} calculated from gear), ${hasArtifactsArray ? artifactInventory.length : (userProfile.artifactInventory || []).length} bag artifacts, ${hasWeaponsArray ? importedWeapons : (userProfile.weaponInventory || []).length} weapons, and ${importedMaterials} material types.`
         );
       }
     } catch (err) {
@@ -273,7 +283,7 @@ export default function RosterManager({
       setUidDiffs(res.diffs || []);
       setUidStatus(
         res.updatedCount > 0
-          ? `Synced ${res.updatedCount} showcase character(s) from ${who}: ${res.updatedNames.join(", ")}.`
+          ? `Synced ${res.updatedCount} showcase character(s) from ${who} (added ${res.addedCount ?? 0} new, updated ${res.updatedExistingCount ?? res.updatedCount} existing; ${res.totalOwned ?? "?"} total kept): ${res.updatedNames.join(", ")}.`
           : `Connected to ${who}, but no matching showcase characters were parsed.`
       );
     } catch (err) {

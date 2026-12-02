@@ -186,7 +186,7 @@ export default function EncounterAdvisor({ gameData, userProfile, initialSelecte
         <div>
           <h2>Boss &amp; Endgame Encounter Advisor</h2>
           <p>
-            Pick any scraped Boss or Endgame stage to see your best available teams, Imaginarium Theater eligibility, custom squads, and modeled rotation DPS.
+            Pick any Boss or Endgame stage to see your best available teams, Imaginarium Theater eligibility, custom squads, and modeled rotation DPS (backed by Game8 &amp; KeqingMains data).
           </p>
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>

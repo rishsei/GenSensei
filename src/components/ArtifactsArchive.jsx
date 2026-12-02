@@ -85,7 +85,7 @@ export default function ArtifactsArchive({ gameData, userProfile, onOpenChar, on
         <div>
           <h2>Artifacts Archive</h2>
           <p>
-            Every scraped artifact set with 2-Piece &amp; 4-Piece effects, personal Domain / Strongbox / Sanctifying Elixir efficiency ROI, and best character fits.
+            Artifact sets with 2-Piece &amp; 4-Piece effects, personal Domain / Strongbox / Sanctifying Elixir efficiency ROI, and best character fits (Game8 &amp; KQM references).
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>

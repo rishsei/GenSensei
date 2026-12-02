@@ -125,8 +125,13 @@ export function importGoodJson(goodObj, gameData, currentOwned) {
 
   const nextOwned = { ...(currentOwned || {}) };
   let importedChars = 0;
+  let addedChars = 0;
+  let updatedChars = 0;
   let calculatedCount = 0;
   let directStatsCount = 0;
+  const hasWeaponsArray = Array.isArray(goodObj.weapons) && goodObj.weapons.length > 0;
+  const hasArtifactsArray = Array.isArray(goodObj.artifacts) && goodObj.artifacts.length > 0;
+  const hasMaterialsObj = Boolean(goodObj.materials && typeof goodObj.materials === "object" && Object.keys(goodObj.materials).length > 0);
 
   const weaponsByChar = {};
   const weaponInventory = [];
@@ -207,9 +212,16 @@ export function importGoodJson(goodObj, gameData, currentOwned) {
     if (!cid) continue;
     importedChars += 1;
     const prev = nextOwned[cid] || {};
+    if (prev.owned) updatedChars += 1;
+    else addedChars += 1;
     const charData = gameData.characters?.[cid];
     const wEntry = weaponsByChar[cid];
-    const artList = artsByChar[cid] || [];
+    const rawArtList = artsByChar[cid] || [];
+    const artList = hasArtifactsArray
+      ? (rawArtList.length > 0 || prev.statsSource === "good-direct" || prev.statsSource === "calculated-from-gear"
+          ? rawArtList
+          : (prev.goodArtifacts || []))
+      : (prev.goodArtifacts || []);
 
     const entry = {
       ...prev,
@@ -280,12 +292,20 @@ export function importGoodJson(goodObj, gameData, currentOwned) {
     nextOwned[cid] = entry;
   }
 
+  const totalOwned = Object.values(nextOwned).filter((c) => c?.owned).length;
+
   return {
     nextOwned,
     artifactInventory,
     weaponInventory,
     materialInventory,
+    hasWeaponsArray,
+    hasArtifactsArray,
+    hasMaterialsObj,
     importedChars,
+    addedChars,
+    updatedChars,
+    totalOwned,
     importedWeapons: weaponInventory.length,
     importedMaterials: Object.keys(materialInventory).length,
     calculatedCount,

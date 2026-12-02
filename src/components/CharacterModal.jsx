@@ -1197,7 +1197,7 @@ export default function CharacterModal({
                     </span>
                   )}
                 </div>
-                <button className="btn btn-sm" disabled={!form.owned} onClick={handleRecalculateStats} title="Calculate HP, ATK, DEF, EM, CRIT & ER from scraped character/weapon/artifact tables">
+                <button className="btn btn-sm" disabled={!form.owned} onClick={handleRecalculateStats} title="Calculate HP, ATK, DEF, EM, CRIT & ER from Game8/KQM character, weapon & artifact stat tables">
                   <Calculator size={13} /> Calculate Stats from Gear
                 </button>
               </div>

@@ -103,6 +103,8 @@ export function mapEnkaShowcaseToProfile({ enkaData, storeMeta, gameData, userPr
   const nextOwned = { ...(userProfile?.ownedCharacters || {}) };
   const updatedNames = [];
   const diffs = [];
+  let addedCount = 0;
+  let updatedExistingCount = 0;
 
   for (const av of list) {
     const key1 = `${av.avatarId}-${av.skillDepotId}`;
@@ -188,6 +190,8 @@ export function mapEnkaShowcaseToProfile({ enkaData, storeMeta, gameData, userPr
     };
 
     const prev = nextOwned[cid] || {};
+    if (prev.owned) updatedExistingCount += 1;
+    else addedCount += 1;
     const charName = gameData.characters?.[cid]?.name || cid;
     const changeNotes = [];
     if (!prev.owned) {
@@ -232,6 +236,8 @@ export function mapEnkaShowcaseToProfile({ enkaData, storeMeta, gameData, userPr
     diffs.push({ name: charName, changes: changeNotes.length ? changeNotes : ["Synced Showcase (unchanged)"] });
   }
 
+  const totalOwned = Object.values(nextOwned).filter((c) => c?.owned).length;
+
   return {
     nextProfile: {
       ...userProfile,
@@ -242,6 +248,9 @@ export function mapEnkaShowcaseToProfile({ enkaData, storeMeta, gameData, userPr
     nickname: enkaData?.playerInfo?.nickname || "",
     ar: enkaData?.playerInfo?.level || null,
     updatedCount: updatedNames.length,
+    addedCount,
+    updatedExistingCount,
+    totalOwned,
     updatedNames,
     diffs,
   };

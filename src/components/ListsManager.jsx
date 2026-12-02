@@ -460,7 +460,7 @@ export default function ListsManager({
           id="lists-wishlist-rank"
           group="lists"
           title="Wishlist Pull Priority Ranking (Meta-First)"
-          subtitle="Ranked by scraped Game8 Meta Tier (SS > S+ > S > A+ > A), Meta team versatility, and owned team completions."
+          subtitle="Ranked by Game8 Meta Tier (SS > S+ > S > A+ > A), Meta team versatility, and owned team completions."
           icon={<Trophy size={17} color="var(--gold)" />}
           badge={<span className="badge badge-wishlist num">{rankedWishlist.length} prioritized</span>}
         >
