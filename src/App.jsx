@@ -15,7 +15,7 @@ import ArtifactsArchive from "./components/ArtifactsArchive.jsx";
 import ReferenceDatabase from "./components/ReferenceDatabase.jsx";
 import CharacterModal from "./components/CharacterModal.jsx";
 import ShareModal from "./components/ShareModal.jsx";
-import HowToUsePage, { WelcomeHowToModal, DonateModal } from "./components/HowToUsePage.jsx";
+import HowToUsePage, { WelcomeHowToModal, DonateModal, CreditsModal } from "./components/HowToUsePage.jsx";
 import { CelestiaBackdrop } from "./components/CelestiaDecor.jsx";
 import {
   decodeShareToken,
@@ -48,6 +48,7 @@ export default function App() {
   const [sharedCharOverride, setSharedCharOverride] = useState(null);
   const [shareModal, setShareModal] = useState(null);
   const [showDonateModal, setShowDonateModal] = useState(false);
+  const [showCreditsModal, setShowCreditsModal] = useState(false);
   const [showWelcomePrompt, setShowWelcomePrompt] = useState(() => {
     try {
       const hasShareHash = typeof window !== "undefined" && window.location.hash.includes("share=");
@@ -356,6 +357,7 @@ export default function App() {
           savingState={savingState}
           onOpenShare={openShareRoster}
           onOpenDonate={() => setShowDonateModal(true)}
+          onOpenCredits={() => setShowCreditsModal(true)}
           onResetData={handleResetData}
           themeId={themeId}
           setThemeId={setThemeId}
@@ -462,6 +464,14 @@ export default function App() {
 
         {showDonateModal && (
           <DonateModal onClose={() => setShowDonateModal(false)} />
+        )}
+
+        {showCreditsModal && (
+          <CreditsModal
+            onClose={() => setShowCreditsModal(false)}
+            onOpenGuide={() => setActiveTab("guide")}
+            onOpenDonate={() => setShowDonateModal(true)}
+          />
         )}
 
         {showWelcomePrompt && !shareModal && !modalChar && (

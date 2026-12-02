@@ -101,6 +101,82 @@ export function DonateModal({ onClose }) {
   );
 }
 
+function CreditsContent() {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 12.5, lineHeight: 1.55 }} className="muted">
+      <div>
+        <strong style={{ color: "var(--text)" }}>Theorycraft &amp; Reference Sources:</strong> Build guides, weapon/artifact comparisons, attack combos, tier rankings, progression cost tables, and boss mechanics are referenced from{" "}
+        <a href="https://keqingmains.com/" target="_blank" rel="noopener noreferrer" style={{ color: "var(--gold)" }}>KeqingMains</a>
+        {" & "}
+        <a href="https://library.keqingmains.com/" target="_blank" rel="noopener noreferrer" style={{ color: "var(--gold)" }}>KQM TCL</a>,{" "}
+        <a href="https://game8.co/games/Genshin-Impact/" target="_blank" rel="noopener noreferrer" style={{ color: "var(--gold)" }}>Game8</a>, and{" "}
+        <a href="https://genshintrack.com/" target="_blank" rel="noopener noreferrer" style={{ color: "var(--gold)" }}>GenshinTrack</a>. Live showcase lookup is powered by{" "}
+        <a href="https://enka.network/" target="_blank" rel="noopener noreferrer" style={{ color: "var(--gold)" }}>Enka.Network</a>.
+      </div>
+      <div>
+        <strong style={{ color: "var(--text)" }}>Creator &amp; Curation:</strong> GenSensei web interface, rotation DPS engine, build quality grader, artifact swap optimizer, farming estimator, curated formatting, and friend share-link workflows were built and modified by{" "}
+        <strong style={{ color: "var(--text)" }}>rishsei</strong> with AI-assisted development and curation.
+      </div>
+      <div>
+        <strong style={{ color: "var(--text)" }}>Disclaimer:</strong> GenSensei is an unofficial fan-made utility and is not affiliated with HoYoverse / Cognosphere. Genshin Impact™ and all game assets remain the property of their respective owners.
+      </div>
+    </div>
+  );
+}
+
+export function CreditsModal({ onClose, onOpenGuide, onOpenDonate }) {
+  return (
+    <ModalPortal>
+      <div className="modal-backdrop" onClick={onClose}>
+        <div
+          className="modal-box"
+          style={{ maxWidth: 520, borderColor: "var(--border-gold)" }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 10 }}>
+            <h3 style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, color: "var(--gold)" }}>
+              <BookOpen size={18} />
+              <span>Credits, References &amp; Sources</span>
+            </h3>
+            <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Close">
+              <X size={15} />
+            </button>
+          </div>
+          <CreditsContent />
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
+            {onOpenGuide && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  onClose();
+                  onOpenGuide();
+                }}
+              >
+                <HelpCircle size={13} /> How to Use
+              </button>
+            )}
+            {onOpenDonate && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ borderColor: "var(--border-gold)", color: "var(--gold)" }}
+                onClick={() => {
+                  onClose();
+                  onOpenDonate();
+                }}
+              >
+                <Heart size={13} /> Donate
+              </button>
+            )}
+            <button type="button" className="btn btn-sm btn-primary" onClick={onClose}>Close</button>
+          </div>
+        </div>
+      </div>
+    </ModalPortal>
+  );
+}
+
 export function WelcomeHowToModal({ onAccept, onDismiss }) {
   return (
     <ModalPortal>
@@ -360,24 +436,7 @@ export default function HowToUsePage({ onNavigate, onOpenShare, onOpenDonate }) 
           <BookOpen size={17} />
           <span>Credits, Data References &amp; Disclaimer</span>
         </h3>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 12.5, lineHeight: 1.55 }} className="muted">
-          <div>
-            <strong style={{ color: "var(--text)" }}>Theorycraft &amp; Reference Sources:</strong> Build guides, weapon/artifact comparisons, attack combos, tier rankings, progression cost tables, and boss mechanics are referenced from{" "}
-            <a href="https://keqingmains.com/" target="_blank" rel="noopener noreferrer" style={{ color: "var(--gold)" }}>KeqingMains</a>
-            {" & "}
-            <a href="https://library.keqingmains.com/" target="_blank" rel="noopener noreferrer" style={{ color: "var(--gold)" }}>KQM TCL</a>,{" "}
-            <a href="https://game8.co/games/Genshin-Impact/" target="_blank" rel="noopener noreferrer" style={{ color: "var(--gold)" }}>Game8</a>, and{" "}
-            <a href="https://genshintrack.com/" target="_blank" rel="noopener noreferrer" style={{ color: "var(--gold)" }}>GenshinTrack</a>. Live showcase lookup is powered by{" "}
-            <a href="https://enka.network/" target="_blank" rel="noopener noreferrer" style={{ color: "var(--gold)" }}>Enka.Network</a>.
-          </div>
-          <div>
-            <strong style={{ color: "var(--text)" }}>Creator &amp; Curation:</strong> GenSensei web interface, rotation DPS engine, build quality grader, artifact swap optimizer, farming estimator, curated formatting, and friend share-link workflows were built and modified by{" "}
-            <strong style={{ color: "var(--text)" }}>rishsei</strong> with AI-assisted development and curation.
-          </div>
-          <div>
-            <strong style={{ color: "var(--text)" }}>Disclaimer:</strong> GenSensei is an unofficial fan-made utility and is not affiliated with HoYoverse / Cognosphere. Genshin Impact™ and all game assets remain the property of their respective owners.
-          </div>
-        </div>
+        <CreditsContent />
 
         <div
           style={{

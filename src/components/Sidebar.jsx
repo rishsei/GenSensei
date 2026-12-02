@@ -33,6 +33,7 @@ export default function Sidebar({
   savingState,
   onOpenShare,
   onOpenDonate,
+  onOpenCredits,
   onResetData,
   themeId,
   setThemeId,
@@ -301,31 +302,17 @@ export default function Sidebar({
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
           <span style={{ display: "flex", alignItems: "center", gap: 5, color: "var(--gold)", fontWeight: 600 }}>
             <Database size={12} />
-            <span>Game DB</span>
+            <span>Game Database</span>
           </span>
-          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-            <button
-              type="button"
-              className={`btn btn-sm ${activeTab === "guide" ? "btn-primary" : ""}`}
-              style={{ padding: "2px 6px", fontSize: 10.5 }}
-              title="Open detailed How to Use & Import Guide"
-              onClick={() => {
-                setActiveTab("guide");
-                setMobileMenuOpen(false);
-              }}
-            >
-              <HelpCircle size={10} /> Guide
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              style={{ padding: "2px 6px", fontSize: 10.5 }}
-              title="Share GenSensei link or roster snapshot with friends"
-              onClick={() => onOpenShare?.()}
-            >
-              <Share2 size={10} /> Share
-            </button>
-          </div>
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{ padding: "2px 7px", fontSize: 10.5 }}
+            title="Share GenSensei link or roster snapshot with friends"
+            onClick={() => onOpenShare?.()}
+          >
+            <Share2 size={10} /> Share
+          </button>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "3px 10px", fontSize: 10.5 }}>
           <div className="sidebar-stat-row" style={{ gap: 4 }}>
@@ -345,18 +332,47 @@ export default function Sidebar({
             <strong className="num">{wlCount}/{wishCount}/{blCount}</strong>
           </div>
         </div>
-        <div style={{ marginTop: 2, paddingTop: 5, borderTop: "1px solid var(--border)", fontSize: 10.5, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+        <div style={{ marginTop: 2, paddingTop: 5, borderTop: "1px solid var(--border)", display: "flex", gap: 4 }}>
+          <button
+            type="button"
+            className={`btn btn-sm ${activeTab === "guide" ? "btn-primary" : ""}`}
+            style={{ flex: 1, justifyContent: "center", padding: "3px 5px", fontSize: 10, whiteSpace: "nowrap" }}
+            title="Open detailed How to Use & Import Guide"
+            onClick={() => {
+              setActiveTab("guide");
+              setMobileMenuOpen(false);
+            }}
+          >
+            <HelpCircle size={10} /> How to Use
+          </button>
           <button
             type="button"
             className="btn btn-sm"
-            style={{ padding: "2px 6px", fontSize: 10.5, borderColor: "var(--border-gold)", color: "var(--gold)" }}
-            onClick={() => onOpenDonate?.()}
+            style={{ justifyContent: "center", padding: "3px 6px", fontSize: 10, whiteSpace: "nowrap" }}
+            title="View Credits & Reference Sources"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              onOpenCredits?.();
+            }}
+          >
+            <BookOpen size={10} /> Credits
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{ justifyContent: "center", padding: "3px 6px", fontSize: 10, borderColor: "var(--border-gold)", color: "var(--gold)", whiteSpace: "nowrap" }}
+            onClick={() => {
+              setMobileMenuOpen(false);
+              onOpenDonate?.();
+            }}
             title="Support GenSensei via UPI (rishsei@ybl)"
           >
             <Heart size={10} /> Donate
           </button>
+        </div>
+        <div style={{ paddingTop: 4, borderTop: "1px solid var(--border)", fontSize: 10.5, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
           <span style={{ color: savingState?.includes("Saving") || savingState?.includes("Resetting") ? "var(--amber)" : "var(--green)" }}>
-            {savingState}
+            Local Save: {savingState}
           </span>
           <button
             type="button"
