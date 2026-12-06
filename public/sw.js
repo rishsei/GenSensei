@@ -1,4 +1,4 @@
-const CACHE_NAME = "gensensei-shell-v2";
+const CACHE_NAME = "gensensei-shell-v3";
 const SHELL_URLS = ["/", "/manifest.webmanifest", "/images/celestia-emblem.png"];
 
 self.addEventListener("install", (event) => {
@@ -28,10 +28,15 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/")) return;
+  if (url.pathname.startsWith("/api/") || url.pathname === "/version.json" || url.pathname === "/sw.js") return;
+
+  // Always fetch fresh HTML and JSON data over the network
+  const isNav = request.mode === "navigate";
+  const isDataJson = url.pathname.startsWith("/data/") && url.pathname.endsWith(".json");
+  if (isDataJson) return;
 
   event.respondWith(
-    fetch(request)
+    fetch(isNav ? new Request(request, { cache: "no-store" }) : request)
       .then((response) => {
         const contentLength = Number(response.headers.get("content-length") || 0);
         const isHeavyImage =
@@ -42,8 +47,7 @@ self.addEventListener("fetch", (event) => {
           response &&
           response.ok &&
           !isHeavyImage &&
-          (request.mode === "navigate" ||
-            /\.(js|css|png|jpg|jpeg|webp|svg|webmanifest)$/i.test(url.pathname))
+          (isNav || /\.(js|css|png|jpg|jpeg|webp|svg|webmanifest)$/i.test(url.pathname))
         ) {
           const clone = response.clone();
           caches
@@ -59,9 +63,7 @@ self.addEventListener("fetch", (event) => {
           .then(
             (cached) =>
               cached ||
-              (request.mode === "navigate"
-                ? caches.match("/")
-                : Response.error())
+              (isNav ? caches.match("/") : Response.error())
           )
       )
   );

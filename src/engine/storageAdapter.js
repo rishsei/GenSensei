@@ -280,10 +280,12 @@ async function probeEnkaAvailability() {
 }
 
 export async function loadAppBootstrap() {
+  const buildTag = typeof __APP_BUILD_ID__ !== "undefined" ? __APP_BUILD_ID__ : "";
+  const qs = buildTag ? `?v=${encodeURIComponent(buildTag)}` : "";
   let gameData = null;
   for (const cand of ["./data/game_data.json", "/data/game_data.json", "./game_data.json"]) {
     try {
-      const r = await fetch(cand);
+      const r = await fetch(`${cand}${qs}`, { cache: "no-cache" });
       if (r.ok) {
         gameData = await r.json();
         break;
@@ -296,7 +298,7 @@ export async function loadAppBootstrap() {
   gameData.talentMultipliers = {};
   for (const tmCand of ["./data/talent_multipliers.json", "/data/talent_multipliers.json"]) {
     try {
-      const tr = await fetch(tmCand);
+      const tr = await fetch(`${tmCand}${qs}`, { cache: "no-cache" });
       if (tr.ok) {
         const tm = await tr.json();
         gameData.talentMultipliers = tm?.characters || {};

@@ -55,6 +55,7 @@ export default function App() {
   const [showCreditsModal, setShowCreditsModal] = useState(false);
   const [cloudSession, setCloudSession] = useState(() => getCloudSession());
   const [showCloudModal, setShowCloudModal] = useState(false);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
   const [showWelcomePrompt, setShowWelcomePrompt] = useState(() => {
     try {
       const hasShareHash = typeof window !== "undefined" && window.location.hash.includes("share=");
@@ -100,6 +101,34 @@ export default function App() {
       window.scrollTo({ top: 0, behavior: "instant" });
     }
   }, [activeTab]);
+
+  useEffect(() => {
+    const currentBuildId = typeof __APP_BUILD_ID__ !== "undefined" ? __APP_BUILD_ID__ : "";
+    if (!currentBuildId || typeof window === "undefined") return;
+    let cancelled = false;
+    const checkLatestVersion = async () => {
+      try {
+        const res = await fetch(`/version.json?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json().catch(() => null);
+        if (!cancelled && data?.buildId && data.buildId !== currentBuildId) {
+          setUpdateAvailable(true);
+        }
+      } catch {
+        // Offline or dev mode without version.json
+      }
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") checkLatestVersion();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    const timer = setInterval(checkLatestVersion, 180000);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      clearInterval(timer);
+    };
+  }, []);
 
   useEffect(() => {
     const onCloudSyncEvent = (ev) => {
@@ -402,6 +431,47 @@ export default function App() {
         />
 
         <main className="main-area">
+          {updateAvailable && (
+            <div
+              className="card"
+              style={{
+                marginBottom: 12,
+                padding: "10px 14px",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 10,
+                flexWrap: "wrap",
+                borderColor: "var(--border-gold)",
+                background: "var(--gold-soft)",
+              }}
+            >
+              <span style={{ fontSize: 13, fontWeight: 600, color: "var(--gold)" }}>
+                A newer GenSensei update is live — refresh to load the latest teams, ratings &amp; tools.
+              </span>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={async () => {
+                  try {
+                    if ("caches" in window) {
+                      const keys = await caches.keys();
+                      await Promise.all(keys.map((k) => caches.delete(k)));
+                    }
+                    if ("serviceWorker" in navigator) {
+                      const regs = await navigator.serviceWorker.getRegistrations();
+                      await Promise.all(regs.map((r) => r.update()));
+                    }
+                  } catch {
+                    // Reload even if cleanup throws
+                  }
+                  window.location.reload();
+                }}
+              >
+                Reload Latest Update
+              </button>
+            </div>
+          )}
           <div key={activeTab} className="view-stage">
             {activeTab === "advisor" && (
               <EncounterAdvisor
