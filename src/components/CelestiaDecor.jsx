@@ -361,7 +361,7 @@ export function CollapsibleCard({
             </p>
           )}
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", flexShrink: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", maxWidth: "100%", minWidth: 0 }}>
           {badge}
           {headerRight}
           <button
@@ -384,6 +384,61 @@ export function CollapsibleCard({
 export function ModalPortal({ children }) {
   if (typeof document === "undefined") return children;
   return createPortal(children, document.body);
+}
+
+export function StarRating({ value = 0, max = 5, size = 13, showValue = true, suffix = "/5" }) {
+  const clamped = Math.max(0, Math.min(max, Number(value) || 0));
+  const pct = Math.max(0, Math.min(100, (clamped / max) * 100));
+  const tierColor =
+    clamped >= 4.5
+      ? "#f5d07a"
+      : clamped >= 4.0
+      ? "var(--green)"
+      : clamped >= 3.0
+      ? "#38bdf8"
+      : "var(--amber)";
+
+  return (
+    <span
+      className="num"
+      style={{ display: "inline-flex", alignItems: "center", gap: 5, verticalAlign: "middle" }}
+      title={`${clamped.toFixed(1)} out of ${max} stars`}
+    >
+      <span
+        aria-hidden="true"
+        style={{
+          position: "relative",
+          display: "inline-block",
+          fontSize: size,
+          lineHeight: 1,
+          letterSpacing: 1,
+          color: "rgba(148, 163, 184, 0.35)",
+          userSelect: "none",
+        }}
+      >
+        <span>★★★★★</span>
+        <span
+          style={{
+            position: "absolute",
+            left: 0,
+            top: 0,
+            width: `${pct}%`,
+            overflow: "hidden",
+            whiteSpace: "nowrap",
+            color: tierColor,
+          }}
+        >
+          ★★★★★
+        </span>
+      </span>
+      {showValue && (
+        <strong style={{ fontSize: Math.max(11, size - 1), color: tierColor }}>
+          {clamped.toFixed(1)}
+          {suffix && <span style={{ fontWeight: 500, opacity: 0.78 }}>{suffix}</span>}
+        </strong>
+      )}
+    </span>
+  );
 }
 
 export function CharSplashBackdrop({ character }) {

@@ -1,14 +1,17 @@
 import React, { useMemo, useState } from "react";
-import { CalendarClock, Swords, Search, Heart, CheckCircle2, SlidersHorizontal, RotateCcw, BookOpen, Sword } from "lucide-react";
+import { CalendarClock, Swords, Search, Heart, CheckCircle2, SlidersHorizontal, RotateCcw, BookOpen, Sword, Layers, Sparkles } from "lucide-react";
 import { buildAccountFarmingPlan, getTodayDayShort } from "../engine/farmingPlanner.js";
-import { ElementIcon, CompanionSticker, CollapsibleCard, CharSplashBackdrop, broadcastGroupCollapse, normalizeElement } from "./CelestiaDecor.jsx";
+import { buildAccountArtifactProgression, evaluateCharacterArtifactStars } from "../engine/artifactGrader.js";
+import { ElementIcon, CompanionSticker, CollapsibleCard, CharSplashBackdrop, broadcastGroupCollapse, normalizeElement, StarRating } from "./CelestiaDecor.jsx";
 
 const ALL_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const TARGET_LEVELS = [40, 50, 60, 70, 80, 90];
 
 export default function FarmingPlanner({ gameData, userProfile, onOpenChar, onOpenBoss, onUpdatePrefs }) {
   const [selectedDay, setSelectedDay] = useState(getTodayDayShort());
-  const [viewMode, setViewMode] = useState("characters"); // characters | field-bosses | weekly-bosses | completed
+  const [viewMode, setViewMode] = useState("characters"); // characters | artifacts | talent-books | field-bosses | weekly-bosses | weapons | completed
+  const [scope, setScope] = useState("both"); // both | ascension | talents
+  const [targetPreset, setTargetPreset] = useState("guide"); // guide | lv90_999 | lv90_101010
   const [search, setSearch] = useState("");
   const [elementFilter, setElementFilter] = useState("all");
   const [scheduleFilter, setScheduleFilter] = useState("all");
@@ -19,10 +22,71 @@ export default function FarmingPlanner({ gameData, userProfile, onOpenChar, onOp
   const [editingOverrideId, setEditingOverrideId] = useState(null);
   const [draftOverride, setDraftOverride] = useState(null);
 
+  // Artifacts (0-5★) tab state
+  const [artifactAllOwned, setArtifactAllOwned] = useState(false);
+  const [artifactTierFilter, setArtifactTierFilter] = useState("all"); // all | low | mid | strong | minmax
+  const [artifactSort, setArtifactSort] = useState("stars-asc"); // stars-asc | stars-desc | name-asc
+  const [artifactSearch, setArtifactSearch] = useState("");
+
   const plan = useMemo(
-    () => buildAccountFarmingPlan(gameData, userProfile, selectedDay),
-    [gameData, userProfile, selectedDay]
+    () => buildAccountFarmingPlan(gameData, userProfile, selectedDay, { scope, targetPreset }),
+    [gameData, userProfile, selectedDay, scope, targetPreset]
   );
+
+  const artifactEvalMap = useMemo(() => {
+    const map = new Map();
+    for (const p of plan.characterPlans) {
+      map.set(
+        p.character.id,
+        evaluateCharacterArtifactStars(p.character, userProfile?.ownedCharacters?.[p.character.id], gameData)
+      );
+    }
+    return map;
+  }, [plan.characterPlans, userProfile, gameData]);
+
+  const artifactRows = useMemo(
+    () => buildAccountArtifactProgression(gameData, userProfile, { includeAllOwned: artifactAllOwned }),
+    [gameData, userProfile, artifactAllOwned]
+  );
+
+  const artifactTierCounts = useMemo(() => {
+    const c = { all: artifactRows.length, low: 0, mid: 0, strong: 0, minmax: 0 };
+    for (const r of artifactRows) {
+      const st = r.artEval.stars;
+      if (st < 2.0) c.low += 1;
+      else if (st < 3.5) c.mid += 1;
+      else if (st < 4.5) c.strong += 1;
+      else c.minmax += 1;
+    }
+    return c;
+  }, [artifactRows]);
+
+  const filteredArtifactRows = useMemo(() => {
+    const aq = artifactSearch.trim().toLowerCase();
+    const list = artifactRows.filter((r) => {
+      const st = r.artEval.stars;
+      if (artifactTierFilter === "low" && st >= 2.0) return false;
+      if (artifactTierFilter === "mid" && (st < 2.0 || st >= 3.5)) return false;
+      if (artifactTierFilter === "strong" && (st < 3.5 || st >= 4.5)) return false;
+      if (artifactTierFilter === "minmax" && st < 4.5) return false;
+      if (aq) {
+        const hit =
+          r.character.name.toLowerCase().includes(aq) ||
+          r.artEval.recommendedSetName.toLowerCase().includes(aq) ||
+          r.artEval.equippedSetName.toLowerCase().includes(aq) ||
+          r.artEval.domainName.toLowerCase().includes(aq);
+        if (!hit) return false;
+      }
+      return true;
+    });
+    const sorted = [...list];
+    sorted.sort((a, b) => {
+      if (artifactSort === "stars-desc") return b.artEval.stars - a.artEval.stars || a.character.name.localeCompare(b.character.name);
+      if (artifactSort === "name-asc") return a.character.name.localeCompare(b.character.name);
+      return a.artEval.stars - b.artEval.stars || a.character.name.localeCompare(b.character.name);
+    });
+    return sorted;
+  }, [artifactRows, artifactTierFilter, artifactSort, artifactSearch]);
 
   const completedIds = userProfile.preferences?.farmingCompletedIds || [];
   const farmingOverrides = userProfile.preferences?.farmingOverrides || {};
@@ -222,10 +286,46 @@ export default function FarmingPlanner({ gameData, userProfile, onOpenChar, onOp
         )}
       </CollapsibleCard>
 
+      {/* Upgrade Scope & View Switch */}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
+        <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+          {[
+            ["both", "Ascension + Talents"],
+            ["ascension", "Ascension Only"],
+            ["talents", "Talents Only"],
+          ].map(([sc, lbl]) => (
+            <button
+              key={sc}
+              type="button"
+              className={`btn-chip ${scope === sc ? "active" : ""}`}
+              style={{ fontSize: 11.5, padding: "4px 10px" }}
+              onClick={() => setScope(sc)}
+            >
+              {lbl}
+            </button>
+          ))}
+        </div>
+        <select
+          className="select"
+          style={{ fontSize: 12 }}
+          value={targetPreset}
+          onChange={(e) => setTargetPreset(e.target.value)}
+          aria-label="Farming target level preset"
+        >
+          <option value="guide">Targets: Guide / Manual Overrides</option>
+          <option value="lv90_999">Targets: Lv.90 + Talents 9/9/9</option>
+          <option value="lv90_101010">Targets: Lv.90 + Talents 10/10/10</option>
+        </select>
+      </div>
+
       {/* View Switch */}
       <div className="chip-strip">
         <button className={`btn-chip ${viewMode === "characters" ? "active" : ""}`} onClick={() => setViewMode("characters")}>
           By Character ({visibleCharPlans.length}/{plan.characterPlans.length})
+        </button>
+        <button className={`btn-chip ${viewMode === "artifacts" ? "active" : ""}`} onClick={() => setViewMode("artifacts")}>
+          <Layers size={13} style={{ verticalAlign: "text-bottom", marginRight: 4 }} />
+          Artifacts 0–5★ ({artifactRows.length})
         </button>
         <button className={`btn-chip ${viewMode === "talent-books" ? "active" : ""}`} onClick={() => setViewMode("talent-books")}>
           <BookOpen size={13} style={{ verticalAlign: "text-bottom", marginRight: 4 }} />
@@ -492,10 +592,58 @@ export default function FarmingPlanner({ gameData, userProfile, onOpenChar, onOp
                       </div>
                     )}
 
+                    {(c.gems?.some((g) => g.count > 0) || c.crowns > 0) && (
+                      <div style={{ display: "flex", gap: 5, flexWrap: "wrap", fontSize: 11 }}>
+                        {(c.gems || []).filter((g) => g.count > 0).map((g) => (
+                          <span key={g.name} className="badge num" style={{ fontSize: 10.5, padding: "1px 6px" }}>
+                            {g.name} ×{g.count}
+                          </span>
+                        ))}
+                        {c.crowns > 0 && (
+                          <span className="badge badge-gold num" style={{ fontSize: 10.5, padding: "1px 6px" }}>
+                            Crown ×{c.crowns}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
                     <div className="muted num" style={{ fontSize: 11.5 }}>
                       Open-World (0 Resin): {c.specialty.name} ×{c.specialty.count}
                       {c.specialty.inBag > 0 ? ` (${c.specialty.inBag} in bag)` : ""} · {c.common.name} (C×{c.common.counts.Common || 0} / U×{c.common.counts.Uncommon || 0} / R×{c.common.counts.Rare || 0})
                     </div>
+
+                    {/* 0-5★ Artifact Progression Breakdown Strip */}
+                    {(() => {
+                      const artEval = artifactEvalMap.get(p.character.id);
+                      if (!artEval) return null;
+                      return (
+                        <div
+                          style={{
+                            background: "var(--bg-elev)",
+                            border: "1px solid var(--border)",
+                            borderRadius: 9,
+                            padding: "7px 9px",
+                            cursor: "pointer",
+                          }}
+                          onClick={() => onOpenChar(p.character, "mybuild")}
+                          title="Click to edit artifact set, main stats, or import GOOD artifacts"
+                        >
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                            <strong style={{ fontSize: 11.5 }}>Artifact Rating</strong>
+                            <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                              <StarRating value={artEval.stars} size={12} />
+                              <span className="badge num" style={{ fontSize: 10, padding: "1px 5px" }}>{artEval.tierLabel}</span>
+                            </div>
+                          </div>
+                          <div className="muted num" style={{ fontSize: 10.5, marginTop: 3 }}>
+                            Set {artEval.setStars}/1.5★ · Mains {artEval.mainStars}/1.5★ · Subs {artEval.subStars}/2.0★
+                          </div>
+                          <div style={{ fontSize: 10.5, color: "var(--gold)", marginTop: 2 }}>
+                            {artEval.nextAction}
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {/* Card Actions: Override Target + Mark Completed */}
@@ -528,6 +676,161 @@ export default function FarmingPlanner({ gameData, userProfile, onOpenChar, onOp
           )}
           </>
         )
+      )}
+
+      {viewMode === "artifacts" && (
+        <div>
+          <div className="toolbar" style={{ marginBottom: 10 }}>
+            <div style={{ position: "relative", flex: "1 1 200px", maxWidth: 260 }}>
+              <Search size={14} style={{ position: "absolute", left: 10, top: 11, color: "var(--text-muted)" }} />
+              <input
+                className="input"
+                style={{ paddingLeft: 32, width: "100%" }}
+                placeholder="Search char, set, or domain..."
+                value={artifactSearch}
+                onChange={(e) => setArtifactSearch(e.target.value)}
+              />
+            </div>
+
+            <select className="select" value={artifactSort} onChange={(e) => setArtifactSort(e.target.value)}>
+              <option value="stars-asc">Sort: Lowest ★ (Farm First)</option>
+              <option value="stars-desc">Sort: Highest ★ First</option>
+              <option value="name-asc">Sort: Name (A → Z)</option>
+            </select>
+
+            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                checked={artifactAllOwned}
+                onChange={(e) => setArtifactAllOwned(e.target.checked)}
+              />
+              Show All Owned (incl. non-Whitelisted)
+            </label>
+
+            <span className="badge badge-gold num" style={{ marginLeft: "auto" }}>
+              Avg {(artifactRows.length ? (artifactRows.reduce((s, r) => s + r.artEval.stars, 0) / artifactRows.length).toFixed(1) : "0.0")}★ / 5
+            </span>
+          </div>
+
+          <div className="chip-strip">
+            {[
+              ["all", "All"],
+              ["low", "< 2.0★ Starter"],
+              ["mid", "2.0–3.4★ In Progress"],
+              ["strong", "3.5–4.4★ Strong"],
+              ["minmax", "4.5★+ Min-Maxed"],
+            ].map(([tk, lbl]) => (
+              <button
+                key={tk}
+                className={`btn-chip ${artifactTierFilter === tk ? "active" : ""}`}
+                onClick={() => setArtifactTierFilter(tk)}
+              >
+                {lbl} ({artifactTierCounts[tk] ?? 0})
+              </button>
+            ))}
+          </div>
+
+          {filteredArtifactRows.length === 0 ? (
+            <div className="card">
+              <CompanionSticker
+                compact
+                message={
+                  artifactRows.length === 0
+                    ? "Mark characters as Owned (or enable 'Show All Owned') to track their 0–5★ Artifact Progression."
+                    : "No owned characters match this artifact rating filter."
+                }
+              />
+            </div>
+          ) : (
+            <div className="grid-cards">
+              {filteredArtifactRows.map(({ character: ch, isWhitelisted, artEval }) => {
+                const elNorm = normalizeElement(ch.element);
+                return (
+                  <div
+                    key={ch.id}
+                    className={`char-card rarity-${ch.rarity || 5} ${elNorm ? `el-border-${elNorm}` : ""}`}
+                    style={{ cursor: "pointer" }}
+                    onClick={() => onOpenChar(ch, "mybuild")}
+                  >
+                    <CharSplashBackdrop character={ch} />
+                    <div className="char-head">
+                      <img src={ch.portraitUrl || ch.game8IconUrl} alt={ch.name} className={`avatar rarity-${ch.rarity || 5}`} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                          <strong style={{ display: "inline-flex", alignItems: "center", gap: 5, minWidth: 0 }}>
+                            <ElementIcon element={ch.element} size={13} />
+                            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ch.name}</span>
+                          </strong>
+                          <StarRating value={artEval.stars} size={13} />
+                        </div>
+                        <div style={{ display: "flex", gap: 5, alignItems: "center", flexWrap: "wrap", marginTop: 3 }}>
+                          <span className={`badge ${artEval.stars >= 3.5 ? "badge-ready" : artEval.stars >= 2.0 ? "badge-usable" : "badge-underbuilt"}`} style={{ fontSize: 10.5, padding: "1px 6px" }}>
+                            {artEval.tierLabel}
+                          </span>
+                          {isWhitelisted && <span className="badge badge-whitelist" style={{ fontSize: 10, padding: "1px 5px" }}>WL</span>}
+                          <span className="muted" style={{ fontSize: 11 }}>
+                            {artEval.subSource === "good" ? `GOOD ${artEval.pieceCount}/5 (${artEval.avgRv}% RV)` : artEval.subSource === "sheet" ? "Sheet Stats" : "No Stats"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Set / Mains / Substats 3-Pillar Progress */}
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
+                      {[
+                        ["Set Fit", artEval.setStars, 1.5],
+                        ["Main Stats", artEval.mainStars, 1.5],
+                        ["Substats", artEval.subStars, 2.0],
+                      ].map(([lbl, got, cap]) => {
+                        const pct = Math.min(100, Math.round((got / cap) * 100));
+                        return (
+                          <div key={lbl} style={{ background: "var(--bg-elev)", border: "1px solid var(--border)", borderRadius: 8, padding: "5px 7px" }}>
+                            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10.5 }}>
+                              <span className="muted">{lbl}</span>
+                              <strong className="num">{got}/{cap}★</strong>
+                            </div>
+                            <div className="score-bar-track" style={{ marginTop: 4, height: 4 }}>
+                              <div
+                                className="score-bar-fill"
+                                style={{
+                                  width: `${pct}%`,
+                                  background: pct >= 85 ? "var(--green)" : pct >= 55 ? "#38bdf8" : "var(--amber)",
+                                }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div style={{ fontSize: 11.5 }} className="muted">
+                      <div>Equipped: <strong style={{ color: "var(--text-soft)" }}>{artEval.equippedSetName}</strong></div>
+                      <div>Target: <strong style={{ color: "var(--gold)" }}>{artEval.recommendedSetName}</strong></div>
+                    </div>
+
+                    {artEval.pieceGrades.length > 0 && (
+                      <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+                        {artEval.pieceGrades.map((pg, idx) => (
+                          <span
+                            key={`${pg.slotKey}-${idx}`}
+                            className={`badge num ${pg.grade === "SS" || pg.grade === "S" ? "badge-gold" : pg.grade === "A" ? "badge-ready" : "badge-underbuilt"}`}
+                            style={{ fontSize: 10, padding: "1px 5px" }}
+                          >
+                            {pg.slotKey.slice(0, 3).toUpperCase()} {pg.grade} ({pg.rvPct}%)
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <div style={{ fontSize: 11, color: "var(--gold)", marginTop: "auto" }}>
+                      <strong>Next Upgrade:</strong> {artEval.nextAction}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       )}
 
       {viewMode === "completed" && (

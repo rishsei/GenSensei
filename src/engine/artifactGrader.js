@@ -390,3 +390,260 @@ export function analyzeArtifactVault(gameData, userProfile) {
   items.sort((a, b) => b.gradeInfo.rvPct - a.gradeInfo.rvPct || b.gradeInfo.cv - a.gradeInfo.cv);
   return { items, keepCount, fodderCount };
 }
+
+const GOOD_MAIN_LABELS = {
+  hp_: "HP%",
+  atk_: "ATK%",
+  def_: "DEF%",
+  eleMas: "Elemental Mastery",
+  enerRech_: "Energy Recharge",
+  critRate_: "CRIT Rate",
+  critDMG_: "CRIT DMG",
+  heal_: "Healing Bonus",
+  physical_dmg_: "Physical DMG Bonus",
+  pyro_dmg_: "Pyro DMG Bonus",
+  hydro_dmg_: "Hydro DMG Bonus",
+  electro_dmg_: "Electro DMG Bonus",
+  cryo_dmg_: "Cryo DMG Bonus",
+  anemo_dmg_: "Anemo DMG Bonus",
+  geo_dmg_: "Geo DMG Bonus",
+  dendro_dmg_: "Dendro DMG Bonus",
+};
+
+/**
+ * Rates a character's artifact build out of 5.0★ strictly by:
+ * - Recommended Set fit (0 - 1.5★)
+ * - Sands / Goblet / Circlet Main Stats vs build guide (0 - 1.5★)
+ * - Substat quality / Roll Value % (GOOD JSON) or entered stats vs guide thresholds (0 - 2.0★)
+ */
+export function evaluateCharacterArtifactStars(charData, userEntry, gameData) {
+  const builds = charData?.builds || [];
+  const build =
+    (userEntry?.selectedBuildId && builds.find((b) => b.id === userEntry.selectedBuildId)) ||
+    builds[0] ||
+    {};
+  const recArts = build.artifactOptions || [];
+  const artifactsDb = gameData?.artifacts || {};
+  const pieces = Array.isArray(userEntry?.goodArtifacts) ? userEntry.goodArtifacts : [];
+
+  // Derive equipped set(s) manually or from GOOD pieces
+  let art1 = userEntry?.artifactSetId || "";
+  let art2 = userEntry?.artifactSet2Id || "";
+  if (!art1 && pieces.length > 0) {
+    const setCounts = new Map();
+    for (const p of pieces) {
+      if (p.setId) setCounts.set(p.setId, (setCounts.get(p.setId) || 0) + 1);
+    }
+    const sortedSets = [...setCounts.entries()].sort((a, b) => b[1] - a[1]);
+    if (sortedSets[0]?.[1] >= 2) art1 = sortedSets[0][0];
+    if (sortedSets[1]?.[1] >= 2 && sortedSets[0][1] < 4) art2 = sortedSets[1][0];
+  }
+
+  const isFourPiece = Boolean(art1 && (!art2 || art2 === art1));
+  const artSet1Obj = artifactsDb[art1] || null;
+  const artSet2Obj = artifactsDb[art2] || null;
+
+  // 1. Recommended Set Score (0 - 1.5★)
+  let setStars = 0;
+  let matchedOpt = recArts[0] || null;
+  if (art1) {
+    const exactIdx = recArts.findIndex((a) =>
+      a.setId2
+        ? (a.setId === art1 && a.setId2 === art2) || (a.setId === art2 && a.setId2 === art1)
+        : isFourPiece && a.setId === art1
+    );
+    const partialIdx = recArts.findIndex((a) => a.setId === art1 || a.setId2 === art1 || a.setId === art2);
+    if (exactIdx === 0) {
+      setStars = 1.5;
+      matchedOpt = recArts[0];
+    } else if (exactIdx > 0) {
+      setStars = 1.3;
+      matchedOpt = recArts[exactIdx];
+    } else if (partialIdx >= 0) {
+      setStars = 0.85;
+      matchedOpt = recArts[partialIdx];
+    } else {
+      setStars = 0.4;
+    }
+  }
+
+  // 2. Main Stats Score (0 - 1.5★; 0.5★ per Sands/Goblet/Circlet match)
+  const goodMainMap = {};
+  for (const p of pieces) {
+    if (p?.slotKey && p?.mainStatKey) {
+      goodMainMap[p.slotKey] = GOOD_MAIN_LABELS[p.mainStatKey] || p.mainStatKey;
+    }
+  }
+  const sands = userEntry?.sandsStat || goodMainMap.sands || "";
+  const goblet = userEntry?.gobletStat || goodMainMap.goblet || "";
+  const circlet = userEntry?.circletStat || goodMainMap.circlet || "";
+
+  let mainMatches = 0;
+  let mainTotal = 0;
+  const missingMains = [];
+  if (matchedOpt) {
+    for (const [slotLabel, userVal, recVal] of [
+      ["Sands", sands, matchedOpt.sandsStat],
+      ["Goblet", goblet, matchedOpt.gobletStat],
+      ["Circlet", circlet, matchedOpt.circletStat],
+    ]) {
+      if (!recVal) continue;
+      mainTotal += 1;
+      if (userVal && recVal.toLowerCase().includes(userVal.toLowerCase().replace(" bonus", ""))) {
+        mainMatches += 1;
+      } else {
+        missingMains.push(`${slotLabel}: ${recVal}`);
+      }
+    }
+  } else {
+    if (sands) mainMatches += 1;
+    if (goblet) mainMatches += 1;
+    if (circlet) mainMatches += 1;
+    mainTotal = 3;
+  }
+  const mainStars = mainTotal > 0 ? Math.round((mainMatches / mainTotal) * 1.5 * 10) / 10 : 1.5;
+
+  // 3. Substats Score (0 - 2.0★)
+  const desiredWeights = inferDesiredSubstats(charData, build);
+  const pieceGrades = pieces.map((p) => ({
+    slotKey: p.slotKey,
+    level: Number(p.level) || 0,
+    rarity: Number(p.rarity) || 5,
+    setId: p.setId || "",
+    ...gradeArtifactPiece(p, charData, build),
+  }));
+
+  let subStars = 0;
+  let subSource = "none";
+  let avgRv = 0;
+  let weakestSlot = null;
+
+  if (pieceGrades.length > 0) {
+    subSource = "good";
+    const countFrac = Math.min(1, pieceGrades.length / 5);
+    const avgLv = pieceGrades.reduce((s, g) => s + g.level, 0) / pieceGrades.length;
+    const lvFrac = Math.min(1, avgLv / 20);
+    const totalRv = pieceGrades.reduce((s, g) => s + g.rvPct, 0);
+    avgRv = Math.round(totalRv / pieceGrades.length);
+    const wantsCrit = (desiredWeights.critRate_ || 0) >= 0.7;
+    const rvCeiling = wantsCrit ? 2250 : 1550;
+    const rvFrac = Math.min(1, totalRv / rvCeiling);
+    subStars = Math.round(countFrac * (0.35 * lvFrac + 0.65 * rvFrac) * 2.0 * 10) / 10;
+
+    const weakest = [...pieceGrades].sort((a, b) => a.rvPct - b.rvPct)[0];
+    if (weakest && weakest.rvPct < 360) {
+      weakestSlot = { slotKey: weakest.slotKey, rvPct: weakest.rvPct, grade: weakest.grade };
+    }
+  } else {
+    // Evaluate sheet stats vs guide targets cleanly
+    const uStats = userEntry?.stats || {};
+    const hasAnyStat = ["atk", "hp", "def", "em", "er", "critRate", "critDmg"].some((k) => Number(uStats[k]) > 0);
+    if (hasAnyStat) {
+      subSource = "sheet";
+      const targets =
+        build?.parsedStatTargets && Object.keys(build.parsedStatTargets).length
+          ? build.parsedStatTargets
+          : charData?.statTargets || {};
+      const setCritBonus = isFourPiece ? Number(artSet1Obj?.fourPieceMechanics?.critRateBonus) || 0 : 0;
+      const statPairs = [
+        ["critRate", Number(uStats.critRate || 0) + (Number(uStats.critRate || 0) > 0 ? setCritBonus : 0), desiredWeights.critRate_],
+        ["critDmg", Number(uStats.critDmg || 0), desiredWeights.critDmg_],
+        ["er", Number(uStats.er || 0), desiredWeights.enerRech_],
+        ["em", Number(uStats.em || 0), desiredWeights.eleMas],
+        ["hp", Number(uStats.hp || 0), desiredWeights.hp_],
+        ["atk", Number(uStats.atk || 0), desiredWeights.atk_],
+        ["def", Number(uStats.def || 0), desiredWeights.def_],
+      ];
+      let wSum = 0;
+      let wTot = 0;
+      for (const [k, val, dw] of statPairs) {
+        const tgtMin = Number(targets?.[k]?.min || 0);
+        if (!(tgtMin > 0) || (k === "critRate" || k === "critDmg") && (dw || 0) < 0.5) continue;
+        const weight = Math.max(0.5, Number(dw) || 0.7);
+        const ratio = Math.min(1.05, Math.max(0, val / tgtMin));
+        wSum += Math.min(1, ratio) * weight;
+        wTot += weight;
+      }
+      const statFrac = wTot > 0 ? wSum / wTot : 0.68;
+      subStars = Math.round(statFrac * 1.9 * 10) / 10;
+    }
+  }
+
+  const stars = Math.max(0, Math.min(5, Math.round((setStars + mainStars + subStars) * 10) / 10));
+  let tierLabel = "Ungeared";
+  if (stars >= 4.5) tierLabel = "Min-Maxed";
+  else if (stars >= 3.5) tierLabel = "Strong";
+  else if (stars >= 2.5) tierLabel = "Work in Progress";
+  else if (stars >= 1.0) tierLabel = "Starter";
+
+  const recSetId = recArts[0]?.setId || "";
+  const recSetObj = artifactsDb[recSetId] || null;
+  const domainName = recSetId ? resolveArtifactDomainName(recSetId, recSetObj) : "Artifact Domain";
+  const isStrongbox = (recSetObj?.sources || []).some((s) => /strongbox/i.test(s));
+
+  let nextAction = "Artifacts well-tuned for this build.";
+  if (setStars < 1.3 && recSetObj) {
+    nextAction = `Farm ${isStrongbox ? `${domainName} / Strongbox` : domainName} for ${recSetObj.name}.`;
+  } else if (missingMains.length > 0) {
+    nextAction = `Target main stats: ${missingMains.slice(0, 2).join(" · ")}.`;
+  } else if (weakestSlot) {
+    nextAction = `Upgrade ${weakestSlot.slotKey.toUpperCase()} piece (currently ${weakestSlot.grade} · ${weakestSlot.rvPct}% RV).`;
+  } else if (subSource === "none") {
+    nextAction = "Enter sheet stats or import GOOD artifacts to grade substat rolls.";
+  } else if (stars < 4.5) {
+    nextAction = `Push higher CRIT/desired substat rolls in ${domainName}${isStrongbox ? " or Strongbox" : ""}.`;
+  }
+
+  return {
+    stars,
+    setStars,
+    mainStars,
+    subStars,
+    tierLabel,
+    subSource,
+    avgRv,
+    pieceCount: pieceGrades.length,
+    pieceGrades,
+    weakestSlot,
+    equippedSetName:
+      artSet1Obj
+        ? artSet2Obj
+          ? `2pc ${artSet1Obj.name} + 2pc ${artSet2Obj.name}`
+          : artSet1Obj.name
+        : "No Set",
+    recommendedSetName: recArts[0]?.setName
+      ? recArts[0].setName2
+        ? `2pc ${recArts[0].setName} + 2pc ${recArts[0].setName2}`
+        : recArts[0].setName
+      : "Flexible",
+    missingMains,
+    domainName,
+    isStrongbox,
+    nextAction,
+  };
+}
+
+export function buildAccountArtifactProgression(gameData, userProfile, { includeAllOwned = false } = {}) {
+  const whitelist = new Set(userProfile?.whitelist || []);
+  const blacklist = new Set(userProfile?.blacklist || []);
+  const rows = [];
+
+  for (const ch of Object.values(gameData?.characters || {})) {
+    if (blacklist.has(ch.id)) continue;
+    const entry = userProfile?.ownedCharacters?.[ch.id];
+    if (!entry?.owned) continue;
+    const isWhitelisted = whitelist.has(ch.id);
+    if (!includeAllOwned && !isWhitelisted) continue;
+
+    const artEval = evaluateCharacterArtifactStars(ch, entry, gameData);
+    rows.push({
+      character: ch,
+      entry,
+      isWhitelisted,
+      artEval,
+    });
+  }
+
+  rows.sort((a, b) => a.artEval.stars - b.artEval.stars || a.character.name.localeCompare(b.character.name));
+  return rows;
+}
