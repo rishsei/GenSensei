@@ -871,12 +871,20 @@ export function computePullRoadmap(gameData, userProfile) {
   const totalWishes = Math.floor(primos / 160) + fates;
   const charSoftNeeded = Math.max(0, 77 - charPity);
   const charHardNeeded = Math.max(0, 90 - charPity);
-  const expectedLimitedFiveStars =
+  const guaranteedLimitedFiveStars =
     totalWishes + charPity >= (guaranteed ? 78 : 155)
       ? guaranteed
         ? 1 + Math.floor(Math.max(0, totalWishes - charSoftNeeded) / 115)
         : 1 + Math.floor(Math.max(0, totalWishes + charPity - 155) / 115)
       : 0;
+  // Expected limited 5★ average (~62.5 pulls per 5★, 1.5× per featured if starting on 50/50)
+  const expectedFirstNeed = Math.max(1, (guaranteed ? 62.5 : 93.75) - charPity);
+  const effectivePool = totalWishes + charPity;
+  const avgLimitedFiveStars =
+    effectivePool >= expectedFirstNeed
+      ? Math.round((1 + Math.max(0, effectivePool - expectedFirstNeed) / 93.75) * 10) / 10
+      : Math.round((effectivePool / expectedFirstNeed) * 10) / 10;
+  const expectedLimitedFiveStars = guaranteedLimitedFiveStars;
 
   const wishRank = rankWishlistCharacters(gameData, userProfile);
   const weaponPlan = rankWhitelistFiveStarWeapons(gameData, userProfile);
@@ -945,6 +953,8 @@ export function computePullRoadmap(gameData, userProfile) {
     charSoftNeeded,
     charHardNeeded,
     expectedLimitedFiveStars,
+    guaranteedLimitedFiveStars,
+    avgLimitedFiveStars,
     weaponSoftNeeded: Math.max(0, 65 - weaponPity),
     unified: unified.slice(0, 12).map((u, idx) => ({ ...u, rank: idx + 1 })),
   };

@@ -37,6 +37,18 @@ export default function ReferenceDatabase({ gameData, userProfile, onOpenChar, o
   const [matOnlyNeeded, setMatOnlyNeeded] = useState(false);
 
   useEffect(() => {
+    if (!selectedTeamHowTo && !selectedBoss && !selectedMaterial) return;
+    const onKeyDown = (e) => {
+      if (e.key !== "Escape") return;
+      setSelectedTeamHowTo(null);
+      setSelectedBoss(null);
+      setSelectedMaterial(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedTeamHowTo, selectedBoss, selectedMaterial]);
+
+  useEffect(() => {
     if (!showCharPicker && !showMatCharPicker) return;
     const onDocDown = (e) => {
       if (showCharPicker && charPickerRef.current && !charPickerRef.current.contains(e.target)) {
@@ -189,7 +201,14 @@ export default function ReferenceDatabase({ gameData, userProfile, onOpenChar, o
   );
 
   const filteredBosses = useMemo(
-    () => bosses.filter((b) => (!q || b.name.toLowerCase().includes(q)) && (subFilter === "all" || b.type === subFilter)),
+    () =>
+      bosses.filter(
+        (b) =>
+          (!q ||
+            b.name.toLowerCase().includes(q) ||
+            (b.aliases || "").toLowerCase().includes(q)) &&
+          (subFilter === "all" || b.type === subFilter)
+      ),
     [bosses, q, subFilter]
   );
 
@@ -261,11 +280,11 @@ export default function ReferenceDatabase({ gameData, userProfile, onOpenChar, o
       </div>
 
       <div className="toolbar">
-        <div style={{ position: "relative" }}>
+        <div style={{ position: "relative", flex: "1 1 230px", maxWidth: 320 }}>
           <Search size={14} style={{ position: "absolute", left: 10, top: 10, color: "var(--text-muted)" }} />
           <input
             className="input"
-            style={{ paddingLeft: 30, width: 260, maxWidth: "100%" }}
+            style={{ paddingLeft: 30, width: "100%" }}
             placeholder={section === "teams" ? "Search team or character..." : `Search ${section}...`}
             value={search}
             onChange={(e) => {
@@ -510,15 +529,15 @@ export default function ReferenceDatabase({ gameData, userProfile, onOpenChar, o
             })}
 
             {selectedTeamChars.length < 4 && (
-              <div ref={charPickerRef} style={{ position: "relative" }}>
-                <div style={{ position: "relative", display: "inline-flex", alignItems: "center" }}>
+              <div ref={charPickerRef} style={{ position: "relative", flex: "1 1 260px", maxWidth: 320 }}>
+                <div style={{ position: "relative", display: "flex", alignItems: "center", width: "100%" }}>
                   <Plus size={13} style={{ position: "absolute", left: 9, color: "var(--gold)", pointerEvents: "none" }} />
                   <input
                     className="input"
-                    style={{ paddingLeft: 26, height: 30, width: 225, fontSize: 12 }}
+                    style={{ paddingLeft: 26, height: 30, width: "100%", fontSize: 12 }}
                     placeholder={
                       selectedTeamChars.length === 0
-                        ? "Add 1–4 characters (e.g. Furina)..."
+                        ? "Filter by char (e.g. Furina)..."
                         : `Add character #${selectedTeamChars.length + 1}...`
                     }
                     aria-label="Filter teams by character"
@@ -540,7 +559,7 @@ export default function ReferenceDatabase({ gameData, userProfile, onOpenChar, o
                       top: "calc(100% + 5px)",
                       left: 0,
                       zIndex: 50,
-                      width: 280,
+                    width: "min(280px, calc(100vw - 36px))",
                       maxHeight: 265,
                       overflowY: "auto",
                       background: "var(--bg-card)",
@@ -765,7 +784,7 @@ export default function ReferenceDatabase({ gameData, userProfile, onOpenChar, o
 
           {selectedTeamHowTo && (
             <ModalPortal>
-              <div className="modal-backdrop" onClick={() => setSelectedTeamHowTo(null)}>
+              <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setSelectedTeamHowTo(null)}>
                 <div className="modal-box" style={{ maxWidth: 740 }} onClick={(e) => e.stopPropagation()}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 12 }}>
                     <div>
@@ -796,7 +815,7 @@ export default function ReferenceDatabase({ gameData, userProfile, onOpenChar, o
                           ["Usability / Comfort", selectedTeamHowTo.rating.usability],
                           ["Meta Relevance", selectedTeamHowTo.rating.meta],
                         ].map(([lbl, val]) => (
-                          <div key={lbl} style={{ background: "rgba(9, 13, 20, 0.35)", borderRadius: 8, padding: "7px 9px", border: "1px solid var(--border)" }}>
+                          <div key={lbl} style={{ background: "var(--bg-surface)", borderRadius: 8, padding: "7px 9px", border: "1px solid var(--border)" }}>
                             <div className="muted" style={{ fontSize: 11, marginBottom: 3 }}>{lbl}</div>
                             <StarRating value={val} size={13} />
                           </div>
@@ -973,7 +992,9 @@ export default function ReferenceDatabase({ gameData, userProfile, onOpenChar, o
                   {b.imageUrl && <img src={b.imageUrl} alt={b.name} className="avatar" style={{ objectFit: "cover" }} />}
                   <div>
                     <strong>{b.name}</strong>
-                    <div className="muted" style={{ fontSize: 12 }}>{b.type} {b.resin ? `· ${b.resin} Resin` : ""}</div>
+                    <div className="muted" style={{ fontSize: 12 }}>
+                      {b.type} {b.resin ? `· ${/resin/i.test(String(b.resin)) ? b.resin : `${b.resin} Resin`}` : ""}
+                    </div>
                     <div className="muted" style={{ fontSize: 11 }}>{b.location || ""}</div>
                   </div>
                 </div>
@@ -1169,7 +1190,7 @@ export default function ReferenceDatabase({ gameData, userProfile, onOpenChar, o
                         position: "absolute",
                         top: "calc(100% + 6px)",
                         left: 0,
-                        width: 280,
+                      width: "min(280px, calc(100vw - 36px))",
                         maxHeight: 320,
                         overflowY: "auto",
                         padding: 8,
@@ -1366,7 +1387,7 @@ export default function ReferenceDatabase({ gameData, userProfile, onOpenChar, o
 
       {selectedMaterial && (
         <ModalPortal>
-          <div className="modal-backdrop" onClick={() => setSelectedMaterial(null)}>
+          <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setSelectedMaterial(null)}>
             <div className="modal-box" style={{ maxWidth: 640 }} onClick={(e) => e.stopPropagation()}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 12 }}>
                 <div style={{ display: "flex", gap: 12, alignItems: "center" }}>

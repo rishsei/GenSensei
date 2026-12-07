@@ -220,7 +220,8 @@ export default function WeaponsArchive({ gameData, userProfile, onOpenChar }) {
                 </div>
                 <div className="muted" style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", fontSize: 11.5, marginTop: 2 }}>
                   <WeaponTypeIcon weaponType={w.type} size={13} />
-                  <span>{(w.type || "").toUpperCase()} ·</span>
+                  <span>{(w.type || "").toUpperCase()}</span>
+                  <span>·</span>
                   <span style={{ color: w.unlockCategory === "Free Unlockable" ? "var(--green)" : "var(--text-soft)" }}>
                     {w.source}
                   </span>

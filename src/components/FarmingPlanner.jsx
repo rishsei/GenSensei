@@ -211,7 +211,14 @@ export default function FarmingPlanner({ gameData, userProfile, onOpenChar, onOp
         title={`Account Resin Overview & Domains (${selectedDay})`}
         subtitle={selectedDay === "Sun" ? "Sunday: Every Talent Book Domain is open." : `${plan.farmableToday.length} open on ${selectedDay} across ${plan.characterPlans.length} active Owned Whitelisted builds.`}
         icon={<CalendarClock size={16} color="var(--gold)" />}
-        badge={<span className="badge badge-gold num">Total ~{plan.accountTotals.totalResin.toLocaleString()} Resin (~{plan.accountTotals.totalEstimatedDays}d)</span>}
+        badge={
+          <span
+            className="badge badge-gold num"
+            title={`Talents: ${plan.accountTotals.talentResin || 0} · Field Boss: ${plan.accountTotals.fieldBossResin || 0} · Weekly: ${plan.accountTotals.weeklyResin || 0} · Ley Lines: ${plan.accountTotals.leyLineResin || 0}`}
+          >
+            Total ~{plan.accountTotals.totalResin.toLocaleString()} Resin (~{plan.accountTotals.totalEstimatedDays}d)
+          </span>
+        }
         style={{ marginBottom: 14 }}
         headerRight={
           <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
@@ -229,7 +236,10 @@ export default function FarmingPlanner({ gameData, userProfile, onOpenChar, onOp
         }
       >
         <div className="stat-strip stat-strip-4" style={{ marginBottom: 12 }}>
-          <div className="stat-cell">
+          <div
+            className="stat-cell"
+            title={`Talents: ${plan.accountTotals.talentResin || 0} · Field Boss: ${plan.accountTotals.fieldBossResin || 0} · Weekly: ${plan.accountTotals.weeklyResin || 0} · Ley Lines: ${plan.accountTotals.leyLineResin || 0}`}
+          >
             <span>Total Est. Resin</span>
             <strong>{plan.accountTotals.totalResin.toLocaleString()}</strong>
           </div>
@@ -252,7 +262,7 @@ export default function FarmingPlanner({ gameData, userProfile, onOpenChar, onOp
             <strong style={{ fontSize: 12.5, color: "var(--gold)" }}>Spend Today&apos;s {plan.dailyResin} Resin ({selectedDay} Suggestion)</strong>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 7 }}>
               {plan.todayPlan.map((step, i) => (
-                <span key={i} className="badge num" style={{ padding: "4px 9px" }}>
+                <span key={i} className="badge num" style={{ display: "inline-block", padding: "5px 9px", whiteSpace: "normal", flexShrink: 1, maxWidth: "100%", textAlign: "left", lineHeight: 1.4 }}>
                   <strong>{step.resin} Resin</strong> ({step.runs}× {step.type}): {step.title}
                 </span>
               ))}
@@ -784,10 +794,10 @@ export default function FarmingPlanner({ gameData, userProfile, onOpenChar, onOp
                       ].map(([lbl, got, cap]) => {
                         const pct = Math.min(100, Math.round((got / cap) * 100));
                         return (
-                          <div key={lbl} style={{ background: "var(--bg-elev)", border: "1px solid var(--border)", borderRadius: 8, padding: "5px 7px" }}>
-                            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10.5 }}>
+                          <div key={lbl} style={{ background: "var(--bg-elev)", border: "1px solid var(--border)", borderRadius: 8, padding: "5px 6px", minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 3, fontSize: 10, flexWrap: "wrap" }}>
                               <span className="muted">{lbl}</span>
-                              <strong className="num">{got}/{cap}★</strong>
+                              <strong className="num" style={{ whiteSpace: "nowrap" }}>{got}/{cap}★</strong>
                             </div>
                             <div className="score-bar-track" style={{ marginTop: 4, height: 4 }}>
                               <div

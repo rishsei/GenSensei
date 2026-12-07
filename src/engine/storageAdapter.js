@@ -242,6 +242,19 @@ export async function createProfile({ name = "Friend Account", cloneCurrent = fa
   return { ...summary, userProfile: cur };
 }
 
+export async function renameProfile(id, newName) {
+  const clean = String(newName || "").trim();
+  if (!clean) throw new Error("Profile name cannot be empty");
+  const reg = (await idbGet(PROFILES_REG_KEY)) || { activeId: "default", profiles: [{ id: "default", name: "Main Account" }] };
+  reg.profiles = reg.profiles.map((p) => (p.id === id ? { ...p, name: clean } : p));
+  await idbSet(PROFILES_REG_KEY, reg);
+  const summary = await listProfiles();
+  if (getCloudSession()?.token) {
+    scheduleAutoCloudPush();
+  }
+  return summary;
+}
+
 export async function deleteProfile(id) {
   if (!id || id === "default") throw new Error("Main Account cannot be deleted");
   const reg = (await idbGet(PROFILES_REG_KEY)) || { activeId: "default", profiles: [{ id: "default", name: "Main Account" }] };

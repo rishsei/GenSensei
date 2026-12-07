@@ -109,8 +109,8 @@
   --text-soft: #232e47;
   --text-muted: #4b566e;
 
-  --gold: #9a5f08;
-  --gold-soft: rgba(214, 149, 44, 0.16);
+  --gold: #804800;
+  --gold-soft: rgba(181, 121, 28, 0.16);
   --green: #0a7b52;
   --green-soft: rgba(16, 185, 129, 0.15);
   --amber: #a34704;
@@ -764,20 +764,34 @@
 }
 
 .mobile-drawer-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(5, 8, 15, 0.62);
-  backdrop-filter: blur(4px);
-  z-index: 1190;
+  display: none;
 }
 
 @media (max-width: 980px) {
+  .mobile-drawer-backdrop {
+    display: block;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: min(296px, 84vw);
+    background: rgba(5, 8, 15, 0.56);
+    backdrop-filter: blur(4px);
+    z-index: 1190;
+  }
   .sidebar {
     z-index: 1210 !important;
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+    overscroll-behavior: contain;
+    isolation: isolate;
+    visibility: hidden;
     pointer-events: none;
   }
   .sidebar.mobile-open {
     z-index: 1210 !important;
+    visibility: visible;
     pointer-events: auto;
   }
   .mobile-topbar {
@@ -863,6 +877,9 @@
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--ring-track-fill);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.34);
 }
 
 .celestia-score-svg {
@@ -922,14 +939,14 @@
 
 .encounter-hero-watermark {
   position: absolute;
-  right: -12px;
-  top: -12px;
-  width: 190px;
-  height: 190px;
+  right: -10px;
+  top: -10px;
+  width: 210px;
+  height: 175px;
   object-fit: cover;
-  opacity: 0.36;
-  mask-image: radial-gradient(circle at 65% 40%, rgba(0, 0, 0, 1) 15%, rgba(0, 0, 0, 0) 76%);
-  -webkit-mask-image: radial-gradient(circle at 65% 40%, rgba(0, 0, 0, 1) 15%, rgba(0, 0, 0, 0) 76%);
+  opacity: 0.24;
+  mask-image: linear-gradient(245deg, rgba(0, 0, 0, 0.92) 8%, rgba(0, 0, 0, 0) 68%);
+  -webkit-mask-image: linear-gradient(245deg, rgba(0, 0, 0, 0.92) 8%, rgba(0, 0, 0, 0) 68%);
   pointer-events: none;
 }
 
@@ -1319,7 +1336,63 @@
   40% { opacity: 1; transform: translateY(-2px); }
 }
 
+@media (max-width: 700px) {
+  .collapsible-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .collapsible-title-wrap {
+    flex: none !important;
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+}
+
 @media (max-width: 560px) {
+  .celestia-astrolabe-orbit {
+    width: 340px;
+    height: 340px;
+    top: -85px;
+    right: -85px;
+    opacity: 0.45;
+  }
+  .mobile-topbar {
+    height: 50px;
+    padding: 0 10px;
+  }
+  .collapsible-title-wrap {
+    min-width: 0 !important;
+    width: 100%;
+  }
+  .encounter-hero-watermark {
+    width: 135px;
+    height: 135px;
+  }
+  .modal-splash-hero {
+    padding: 12px;
+    margin-bottom: 10px;
+  }
+  .modal-splash-bg {
+    width: 240px;
+    height: 180px;
+    right: -24px;
+    top: -24px;
+    opacity: 0.34;
+  }
+  .modal-hero-identity {
+    padding-right: 38px;
+  }
+  .modal-close-btn {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 4;
+  }
+  .modal-hero-actions {
+    width: 100%;
+    justify-content: flex-start !important;
+  }
   .gensensei-nations-bar {
     gap: 9px;
   }

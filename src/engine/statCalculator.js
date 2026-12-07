@@ -203,6 +203,88 @@ export function getArtifactMainStatValue(mainStatKey, rarity = 5, level = 20, sc
   return rng[0] + (rng[1] - rng[0]) * (lv / maxLv);
 }
 
+export function parseArtifactTwoPieceBonus(artData) {
+  if (!artData) return null;
+  if (artData.twoPieceBonus?.stat && Number.isFinite(Number(artData.twoPieceBonus.value))) {
+    return { stat: artData.twoPieceBonus.stat, value: Number(artData.twoPieceBonus.value) };
+  }
+  const txt = `${artData.twoPiece || ""}`.toLowerCase();
+  if (!txt) return null;
+  if (txt.includes("pyro dmg")) return { stat: "pyro_dmg_", value: 15 };
+  if (txt.includes("hydro dmg")) return { stat: "hydro_dmg_", value: 15 };
+  if (txt.includes("electro dmg")) return { stat: "electro_dmg_", value: 15 };
+  if (txt.includes("cryo dmg")) return { stat: "cryo_dmg_", value: 15 };
+  if (txt.includes("anemo dmg")) return { stat: "anemo_dmg_", value: 15 };
+  if (txt.includes("geo dmg")) return { stat: "geo_dmg_", value: 15 };
+  if (txt.includes("dendro dmg")) return { stat: "dendro_dmg_", value: 15 };
+  if (txt.includes("physical dmg")) return { stat: "physical_dmg_", value: 25 };
+  if (txt.includes("elemental skill dmg")) return { stat: "skill_dmg_", value: 20 };
+  if (txt.includes("elemental burst dmg")) return { stat: "burst_dmg_", value: 20 };
+  if (txt.includes("plunging attack dmg")) return { stat: "plunge_dmg_", value: 25 };
+  if (txt.includes("normal attack and charged attack dmg") || txt.includes("normal and charged attack dmg")) {
+    return { stat: "na_ca_dmg_", value: 15 };
+  }
+  if (txt.includes("atk") && txt.includes("18%")) return { stat: "atk_", value: 18 };
+  if (txt.includes("hp") && txt.includes("20%")) return { stat: "hp_", value: 20 };
+  if (txt.includes("def") && txt.includes("30%")) return { stat: "def_", value: 30 };
+  if (txt.includes("elemental mastery") && txt.includes("80")) return { stat: "eleMas", value: 80 };
+  if (txt.includes("energy recharge") && txt.includes("20%")) return { stat: "enerRech_", value: 20 };
+  if (txt.includes("crit rate") && txt.includes("12%")) return { stat: "critRate_", value: 12 };
+  if (txt.includes("healing") && txt.includes("15%")) return { stat: "heal_", value: 15 };
+  return null;
+}
+
+export function getCharacterAndWeaponBaseBreakdown({
+  charData,
+  level = 90,
+  ascension = null,
+  weaponData = null,
+  weaponLevel = 90,
+}) {
+  const charBase = getCharacterBaseStats(charData, level, ascension);
+  const wpnStats = getWeaponStats(weaponData, weaponLevel);
+  return {
+    charBaseHp: charBase.baseHp,
+    charBaseAtk: charBase.baseAtk,
+    charBaseDef: charBase.baseDef,
+    weaponBaseAtk: wpnStats.baseAtk,
+    totalBaseAtk: charBase.baseAtk + wpnStats.baseAtk,
+    ascKey: charBase.ascKey,
+    ascVal: charBase.ascVal,
+    wpnSubKey: wpnStats.subKey,
+    wpnSubVal: wpnStats.subVal,
+  };
+}
+
+export function getArtifactSetDamageBonuses({ artifactSetId = "", artifactSet2Id = "", artifacts = null, gameData = {} }) {
+  const counts = {};
+  if (Array.isArray(artifacts) && artifacts.length > 0) {
+    for (const a of artifacts) {
+      if (a?.setId) counts[a.setId] = (counts[a.setId] || 0) + 1;
+    }
+  } else if (artifactSetId) {
+    if (artifactSet2Id && artifactSet2Id !== artifactSetId) {
+      counts[artifactSetId] = 2;
+      counts[artifactSet2Id] = 2;
+    } else {
+      counts[artifactSetId] = 4;
+    }
+  }
+
+  const dmgBonuses = {};
+  let fourPieceSetId = "";
+  for (const [sid, ct] of Object.entries(counts)) {
+    if (ct >= 4) fourPieceSetId = sid;
+    if (ct >= 2) {
+      const b = parseArtifactTwoPieceBonus(gameData?.artifacts?.[sid]);
+      if (b?.stat && b.stat.endsWith("_dmg_") && Number.isFinite(b.value)) {
+        dmgBonuses[b.stat] = (dmgBonuses[b.stat] || 0) + b.value;
+      }
+    }
+  }
+  return { counts, fourPieceSetId, dmgBonuses };
+}
+
 export function calculateCharacterStatsFromGear({
   charData,
   level = 90,
@@ -268,9 +350,11 @@ export function calculateCharacterStatsFromGear({
 
   for (const [sid, count] of Object.entries(setCounts)) {
     if (count >= 2) {
-      const bonus = gameData.artifacts?.[sid]?.twoPieceBonus;
-      if (bonus?.stat && Number.isFinite(bonus.value)) {
+      const bonus = parseArtifactTwoPieceBonus(gameData.artifacts?.[sid]);
+      if (bonus?.stat && Number.isFinite(bonus.value) && !bonus.stat.endsWith("_dmg_")) {
         addBucket(bonus.stat, bonus.value);
+      } else if (bonus?.stat === "physical_dmg_") {
+        addBucket("physical_dmg_", bonus.value);
       }
     }
   }

@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from "react";
-import { X, Star, ShieldAlert, Heart, Sparkles, Calculator, ArrowRightLeft, Lock, Download, Layers, Wrench, Bookmark, Trash2, TrendingUp, Share2 } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { X, Star, ShieldAlert, Heart, Sparkles, Calculator, ArrowRightLeft, Lock, Download, Layers, Wrench, Bookmark, Trash2, TrendingUp, Share2, Flame } from "lucide-react";
 import { evaluateCharacterBuild } from "../engine/buildEvaluator.js";
 import { calculateCharacterStatsFromGear } from "../engine/statCalculator.js";
 import { gradeArtifactPiece } from "../engine/artifactGrader.js";
@@ -35,6 +35,7 @@ export default function CharacterModal({
   onToggleList,
   onOpenChar,
   onShareChar,
+  onOpenInDps,
   sharedEntryOverride = null,
   onClose,
   initialTab = "mybuild",
@@ -52,13 +53,15 @@ export default function CharacterModal({
   const [presetLabel, setPresetLabel] = useState("");
   const [comparePresetId, setComparePresetId] = useState("");
   const existing = sharedEntryOverride || userProfile.ownedCharacters?.[character.id] || {};
-  const [form, setForm] = useState({
-    owned: Boolean(existing.owned),
-    level: existing.level ?? 90,
+  const isAlreadyOwned = Boolean(existing.owned);
+  const minReadyScore = userProfile.preferences?.minReadyScore || 70;
+  const buildInitialForm = () => ({
+    owned: isAlreadyOwned,
+    level: existing.level ?? (isAlreadyOwned ? 1 : 90),
     constellation: existing.constellation ?? 0,
     selectedBuildId: existing.selectedBuildId || character.builds?.[0]?.id || "",
     weaponId: existing.weaponId || "",
-    weaponLevel: existing.weaponLevel ?? 90,
+    weaponLevel: existing.weaponLevel ?? (isAlreadyOwned ? 1 : 90),
     weaponRefinement: existing.weaponRefinement ?? 1,
     artifactSetId: existing.artifactSetId || "",
     artifactSet2Id: existing.artifactSet2Id || "",
@@ -66,9 +69,9 @@ export default function CharacterModal({
     gobletStat: existing.gobletStat || "",
     circletStat: existing.circletStat || "",
     talents: {
-      na: existing.talents?.na ?? 6,
-      skill: existing.talents?.skill ?? 8,
-      burst: existing.talents?.burst ?? 8,
+      na: existing.talents?.na ?? (isAlreadyOwned ? 1 : 6),
+      skill: existing.talents?.skill ?? (isAlreadyOwned ? 1 : 8),
+      burst: existing.talents?.burst ?? (isAlreadyOwned ? 1 : 8),
     },
     stats: {
       hp: existing.stats?.hp ?? "",
@@ -82,38 +85,10 @@ export default function CharacterModal({
     useManualRating: Boolean(existing.useManualRating),
     manualRating: existing.manualRating ?? "",
   });
+  const [form, setForm] = useState(buildInitialForm);
   const [showDiscardBanner, setShowDiscardBanner] = useState(false);
 
-  const initialFormJson = useMemo(() => JSON.stringify({
-    owned: Boolean(existing.owned),
-    level: existing.level ?? 90,
-    constellation: existing.constellation ?? 0,
-    selectedBuildId: existing.selectedBuildId || character.builds?.[0]?.id || "",
-    weaponId: existing.weaponId || "",
-    weaponLevel: existing.weaponLevel ?? 90,
-    weaponRefinement: existing.weaponRefinement ?? 1,
-    artifactSetId: existing.artifactSetId || "",
-    artifactSet2Id: existing.artifactSet2Id || "",
-    sandsStat: existing.sandsStat || "",
-    gobletStat: existing.gobletStat || "",
-    circletStat: existing.circletStat || "",
-    talents: {
-      na: existing.talents?.na ?? 6,
-      skill: existing.talents?.skill ?? 8,
-      burst: existing.talents?.burst ?? 8,
-    },
-    stats: {
-      hp: existing.stats?.hp ?? "",
-      atk: existing.stats?.atk ?? "",
-      def: existing.stats?.def ?? "",
-      em: existing.stats?.em ?? "",
-      critRate: existing.stats?.critRate ?? "",
-      critDmg: existing.stats?.critDmg ?? "",
-      er: existing.stats?.er ?? "",
-    },
-    useManualRating: Boolean(existing.useManualRating),
-    manualRating: existing.manualRating ?? "",
-  }), [character.id]);
+  const initialFormJson = useMemo(() => JSON.stringify(buildInitialForm()), [character.id]);
 
   const isDirty = JSON.stringify(form) !== initialFormJson;
 
@@ -124,6 +99,14 @@ export default function CharacterModal({
     }
     onClose();
   };
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") attemptClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isDirty]);
 
   const evalRes = evaluateCharacterBuild(
     character,
@@ -228,9 +211,22 @@ export default function CharacterModal({
       id: `preset-${Date.now()}`,
       name,
       selectedBuildId: form.selectedBuildId,
+      level: Number(form.level) || 1,
+      constellation: Number(form.constellation) || 0,
+      talents: {
+        na: Number(form.talents?.na) || 1,
+        skill: Number(form.talents?.skill) || 1,
+        burst: Number(form.talents?.burst) || 1,
+      },
       weaponId: form.weaponId,
-      weaponLevel: Number(form.weaponLevel) || 90,
+      weaponLevel: Number(form.weaponLevel) || 1,
       weaponRefinement: Number(form.weaponRefinement) || 1,
+      artifactSetId: form.artifactSetId || "",
+      artifactSet2Id: form.artifactSet2Id || "",
+      sandsStat: form.sandsStat || "",
+      gobletStat: form.gobletStat || "",
+      circletStat: form.circletStat || "",
+      stats: { ...(form.stats || {}) },
       setSummary: `${wObj?.name || "No Weapon"} · ${sObj?.name || "No Set"}`,
       artifactIds: (existing.goodArtifacts || []).map((a) => a.id).filter(Boolean),
       createdAt: new Date().toISOString(),
@@ -272,8 +268,8 @@ export default function CharacterModal({
       const beforeEnt = userProfile.ownedCharacters?.[mv.ownerCharId];
       const afterEnt = simProf.ownedCharacters?.[mv.ownerCharId];
       if (!partnerChar || !beforeEnt || !afterEnt) continue;
-      const bEv = evaluateCharacterBuild(partnerChar, beforeEnt, gameData);
-      const aEv = evaluateCharacterBuild(partnerChar, afterEnt, gameData);
+      const bEv = evaluateCharacterBuild(partnerChar, beforeEnt, minReadyScore, gameData);
+      const aEv = evaluateCharacterBuild(partnerChar, afterEnt, minReadyScore, gameData);
       impacts.push({
         id: mv.ownerCharId,
         name: partnerChar.name,
@@ -289,10 +285,21 @@ export default function CharacterModal({
     if (!form.owned) return null;
     const picked = charPresets.find((p) => p.id === comparePresetId) || charPresets[0];
     if (!picked) return null;
-    const simProf = applyBuildPresetToProfile(userProfile, character.id, picked, gameData);
+    const effectiveProfile = {
+      ...userProfile,
+      ownedCharacters: {
+        ...(userProfile.ownedCharacters || {}),
+        [character.id]: {
+          ...existing,
+          ...form,
+          owned: true,
+        },
+      },
+    };
+    const simProf = applyBuildPresetToProfile(effectiveProfile, character.id, picked, gameData);
     const simEnt = simProf.ownedCharacters?.[character.id];
     if (!simEnt) return null;
-    const simEv = evaluateCharacterBuild(character, simEnt, gameData);
+    const simEv = evaluateCharacterBuild(character, simEnt, minReadyScore, gameData);
     return {
       preset: picked,
       stats: simEnt.stats || {},
@@ -301,13 +308,17 @@ export default function CharacterModal({
       weaponName: simEnt.weaponId ? gameData.weapons?.[simEnt.weaponId]?.name || simEnt.weaponId : "None",
       setName: simEnt.artifactSetId ? gameData.artifacts?.[simEnt.artifactSetId]?.name || simEnt.artifactSetId : "Mixed",
     };
-  }, [form.owned, charPresets, comparePresetId, userProfile, character, gameData]);
+  }, [form, existing, charPresets, comparePresetId, userProfile, character, minReadyScore, gameData]);
 
   const syncFormFromUpdatedProfile = (nextProf) => {
     const updated = nextProf.ownedCharacters?.[character.id];
     if (updated) {
       setForm((prev) => ({
         ...prev,
+        level: updated.level ?? prev.level,
+        constellation: updated.constellation ?? prev.constellation,
+        talents: updated.talents ? { ...prev.talents, ...updated.talents } : prev.talents,
+        selectedBuildId: updated.selectedBuildId || prev.selectedBuildId,
         weaponId: updated.weaponId || prev.weaponId,
         weaponLevel: updated.weaponLevel ?? prev.weaponLevel,
         weaponRefinement: updated.weaponRefinement ?? prev.weaponRefinement,
@@ -641,7 +652,7 @@ export default function CharacterModal({
 
   return (
     <ModalPortal>
-    <div className="modal-backdrop" onClick={attemptClose}>
+    <div className="modal-backdrop" onClick={attemptClose} role="dialog" aria-modal="true" aria-label={`${character.name} Character Details`}>
       <div className="modal-box" onClick={(e) => e.stopPropagation()}>
         {showDiscardBanner && (
           <div style={{ marginBottom: 10, padding: "9px 12px", borderRadius: 10, background: "var(--amber-soft)", border: "1px solid var(--border-gold)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, fontSize: 12.5 }}>
@@ -664,15 +675,15 @@ export default function CharacterModal({
               }}
             />
           )}
-          <div style={{ position: "relative", zIndex: 1, display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
-            <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
+          <div className="modal-hero-row" style={{ position: "relative", zIndex: 1, display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+            <div className="modal-hero-identity" style={{ display: "flex", gap: 12, alignItems: "center", flex: "1 1 220px", minWidth: 0 }}>
               <img
                 src={character.portraitUrl || character.game8IconUrl}
                 alt={character.name}
                 className={`avatar rarity-${character.rarity || 5}`}
-                style={{ width: 68, height: 68 }}
+                style={{ width: 62, height: 62, flexShrink: 0 }}
               />
-              <div>
+              <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <h2 style={{ margin: 0 }}>{character.name}</h2>
                   <span className={`element-pill-chip el-${character.element}`}>
@@ -710,7 +721,17 @@ export default function CharacterModal({
                 </div>
               </div>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, flexWrap: "wrap", justifyContent: "flex-end" }}>
+            <div className="modal-hero-actions" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end", maxWidth: "100%" }}>
+              {onOpenInDps && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={() => onOpenInDps(character.id)}
+                  title={`Open ${character.name} directly in Team DPS Calculator`}
+                >
+                  <Flame size={13} /> Test in DPS
+                </button>
+              )}
               {onShareChar && (
                 <button
                   className="btn btn-sm"
@@ -729,7 +750,7 @@ export default function CharacterModal({
                 <Download size={13} /> {exportingCard ? "Rendering..." : "Showcase PNG"}
               </button>
               {form.owned && <ScoreRing value={evalRes.score} size={50} />}
-              <button className="btn btn-sm" onClick={attemptClose} aria-label="Close"><X size={16} /></button>
+              <button className="btn btn-sm modal-close-btn" onClick={attemptClose} aria-label="Close"><X size={16} /></button>
             </div>
           </div>
         </div>
@@ -739,10 +760,10 @@ export default function CharacterModal({
             My Build &amp; Quality ({!form.owned ? "Unowned" : `${evalRes.score}/100`})
           </button>
           <button className={`btn-chip ${tab === "swaps" ? "active" : ""}`} onClick={() => setTab("swaps")}>
-            Gear &amp; Artifact Swaps
+            Gear &amp; Swaps
           </button>
           <button className={`btn-chip ${tab === "guide" ? "active" : ""}`} onClick={() => setTab("guide")}>
-            Strategy &amp; Build Guide
+            Strategy &amp; Guide
           </button>
         </div>
 
@@ -778,8 +799,10 @@ export default function CharacterModal({
               <div className="card">
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
                   <div>
-                    <h4 style={{ margin: 0, display: "flex", alignItems: "center", gap: 7 }}>
-                      <Bookmark size={15} color="var(--gold)" /> Saved Loadout Presets ({charPresets.length})
+                    <h4 style={{ margin: 0, display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
+                      <Bookmark size={15} color="var(--gold)" />
+                      <span>Saved Loadout Presets ({charPresets.length})</span>
+                      <span className="badge badge-ready" style={{ fontSize: 10 }}>Auto-saved on equip</span>
                     </h4>
                     <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
                       Save your current weapon &amp; 5 equipped artifact IDs so you can 1-click hot-swap back anytime (even across Stygian Onslaught or Abyss teams).
@@ -790,7 +813,7 @@ export default function CharacterModal({
                   <input
                     className="input"
                     style={{ flex: 1, minWidth: 180 }}
-                    placeholder="Preset label (e.g. Vaporize Carry, Scroll Support)"
+                    placeholder="Preset label (e.g. Vaporize Carry)"
                     value={presetLabel}
                     onChange={(e) => setPresetLabel(e.target.value)}
                   />
@@ -815,7 +838,13 @@ export default function CharacterModal({
                           <button className="btn btn-sm" onClick={() => setComparePresetId(pr.id)} title="Compare side-by-side against current build">
                             Compare
                           </button>
-                          <button className="btn btn-sm" onClick={() => handleDeleteBuildPreset(pr.id)} title="Delete preset">
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => handleDeleteBuildPreset(pr.id)}
+                            title="Delete preset"
+                            aria-label={`Delete preset ${pr.name}`}
+                          >
                             <Trash2 size={12} />
                           </button>
                         </div>
@@ -833,12 +862,12 @@ export default function CharacterModal({
                     </div>
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(115px, 1fr))", gap: 6 }}>
                       {[
-                        ["ATK", Number(existing.stats?.atk) || 0, Number(comparePreview.stats?.atk) || 0, ""],
-                        ["HP", Number(existing.stats?.hp) || 0, Number(comparePreview.stats?.hp) || 0, ""],
-                        ["EM", Number(existing.stats?.em) || 0, Number(comparePreview.stats?.em) || 0, ""],
-                        ["CRIT Rate", Number(existing.stats?.critRate) || 0, Number(comparePreview.stats?.critRate) || 0, "%"],
-                        ["CRIT DMG", Number(existing.stats?.critDmg) || 0, Number(comparePreview.stats?.critDmg) || 0, "%"],
-                        ["ER", Number(existing.stats?.er) || 100, Number(comparePreview.stats?.er) || 100, "%"],
+                        ["ATK", Number(form.stats?.atk) || 0, Number(comparePreview.stats?.atk) || 0, ""],
+                        ["HP", Number(form.stats?.hp) || 0, Number(comparePreview.stats?.hp) || 0, ""],
+                        ["EM", Number(form.stats?.em) || 0, Number(comparePreview.stats?.em) || 0, ""],
+                        ["CRIT Rate", Number(form.stats?.critRate) || 0, Number(comparePreview.stats?.critRate) || 0, "%"],
+                        ["CRIT DMG", Number(form.stats?.critDmg) || 0, Number(comparePreview.stats?.critDmg) || 0, "%"],
+                        ["ER", Number(form.stats?.er) || 100, Number(comparePreview.stats?.er) || 100, "%"],
                       ].map(([lbl, curVal, nextVal, unit]) => {
                         const d = Math.round((nextVal - curVal) * 10) / 10;
                         return (
@@ -925,7 +954,9 @@ export default function CharacterModal({
                     <Wrench size={15} color="var(--gold)" /> Owned Weapon Swapper
                   </h4>
                   <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
-                    Checks unequipped bag &amp; transferable {(userProfile.weaponInventory || []).length} imported weapons matching {character.weaponType?.toUpperCase()}.
+                    {(userProfile.weaponInventory || []).length > 0
+                      ? `Checks unequipped & transferable weapons (${userProfile.weaponInventory.length} imported) matching ${character.weaponType?.toUpperCase()}.`
+                      : `Checks unequipped & transferable weapons from your imported bag matching ${character.weaponType?.toUpperCase()}.`}
                   </div>
                 </div>
               </div>
@@ -1314,6 +1345,7 @@ export default function CharacterModal({
             )}
 
             <div
+              className="modal-footer-bar"
               style={{
                 position: "sticky",
                 bottom: -16,

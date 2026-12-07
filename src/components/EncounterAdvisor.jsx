@@ -117,7 +117,7 @@ export default function EncounterAdvisor({ gameData, userProfile, initialSelecte
       if (category === "endgame" && !enc.isEndgame) return false;
       if (category === "weekly" && enc.type !== "Weekly Boss") return false;
       if (category === "field" && enc.type !== "Field Boss") return false;
-      if (search && !enc.name.toLowerCase().includes(search.toLowerCase())) return false;
+      if (search && !`${enc.name} ${enc.aliases || ""}`.toLowerCase().includes(search.toLowerCase())) return false;
       return true;
     });
   }, [allEncounters, category, search]);
@@ -155,6 +155,15 @@ export default function EncounterAdvisor({ gameData, userProfile, initialSelecte
     setSwapPreviewTeamKey(null);
     setComboPreviewTeamKey(null);
   }, [selected?.id]);
+
+  useEffect(() => {
+    if (!inspectingEnemy) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") setInspectingEnemy(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [inspectingEnemy]);
 
   const handleSaveCustomTeam = () => {
     if (!onUpdateSavedTeams) return;
@@ -221,7 +230,7 @@ export default function EncounterAdvisor({ gameData, userProfile, initialSelecte
             Collapse All
           </button>
           {ownedCount < 4 && (
-            <div className="badge badge-underbuilt" style={{ padding: "8px 12px", fontSize: 12 }}>
+            <div className="badge badge-underbuilt" style={{ padding: "8px 12px", fontSize: 12, whiteSpace: "normal", flexShrink: 1 }}>
               You have {ownedCount} owned characters marked. Add at least 4 in "My Roster &amp; Builds" for Available Teams.
             </div>
           )}
@@ -320,7 +329,7 @@ export default function EncounterAdvisor({ gameData, userProfile, initialSelecte
                     style={{ width: 76, height: 76, borderRadius: 12, objectFit: "cover", border: "1px solid var(--border)" }}
                   />
                 )}
-                <div style={{ flex: 1, minWidth: 220 }}>
+                <div style={{ flex: "1 1 200px", minWidth: 0 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                     <h3 style={{ margin: 0 }}>{selected.name}</h3>
                     <span className={`badge ${selected.isEndgame ? "badge-gold" : "badge-whitelist"}`}>
@@ -370,7 +379,7 @@ export default function EncounterAdvisor({ gameData, userProfile, initialSelecte
               {(selected.leyLineDisorder || selected.blessing) && (
                 <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 8, fontSize: 12.5 }}>
                   {(selected.curatedGuide?.disorder?.firstHalf || selected.curatedGuide?.disorder?.secondHalf) ? (
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 8 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))", gap: 8 }}>
                       {selected.curatedGuide.disorder.firstHalf && (
                         <div className="tactic-card">
                           <div className="tactic-title">First Half Disorder</div>
@@ -418,7 +427,7 @@ export default function EncounterAdvisor({ gameData, userProfile, initialSelecte
                     <div className="muted" style={{ fontSize: 11.5, marginBottom: 6 }}>
                       Chamber Enemies (click any boss or enemy for weakness, mechanics &amp; counter tactics):
                     </div>
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 8 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(220px, 100%), 1fr))", gap: 8 }}>
                       {selected.chambers.map((chm, idx) => {
                         const chamberTag = floorPrefix ? `${floorPrefix}${Math.floor(idx / 2) + 1} · ${chm.half}` : chm.half;
                         return (
@@ -627,7 +636,7 @@ export default function EncounterAdvisor({ gameData, userProfile, initialSelecte
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: savedTeams.length > 0 ? 10 : 0 }}>
                   <input
                     className="input"
-                    style={{ width: 170 }}
+                    style={{ flex: "1 1 220px", maxWidth: "100%" }}
                     placeholder="Preset name (e.g. Comfort)"
                     value={customTeamName}
                     onChange={(e) => setCustomTeamName(e.target.value)}
@@ -636,7 +645,7 @@ export default function EncounterAdvisor({ gameData, userProfile, initialSelecte
                     <select
                       key={slotIdx}
                       className="select"
-                      style={{ minWidth: 135 }}
+                      style={{ flex: "1 1 165px", minWidth: "min(165px, 100%)", maxWidth: "100%" }}
                       value={customSlots[slotIdx]}
                       onChange={(e) => {
                         const next = [...customSlots];
@@ -667,9 +676,25 @@ export default function EncounterAdvisor({ gameData, userProfile, initialSelecte
                           {(t.members || []).map((id) => gameData.characters?.[id]?.name || id).join(" / ")}
                         </span>
                         <button
+                          type="button"
+                          className="btn btn-sm"
+                          style={{ padding: "2px 6px", fontSize: 11 }}
+                          title="Open this custom team in the Team DPS Calculator"
+                          onClick={() =>
+                            onOpenInSandbox?.({
+                              ids: t.members || [],
+                              env: !selected?.isEndgame && gameData?.bosses?.[selected?.id] ? { bossId: selected.id } : undefined,
+                            })
+                          }
+                        >
+                          <Flame size={11} /> DPS
+                        </button>
+                        <button
+                          type="button"
                           className="btn btn-sm"
                           style={{ padding: "2px 5px" }}
                           title="Delete custom team"
+                          aria-label={`Delete custom team ${t.name}`}
                           onClick={() => handleDeleteCustomTeam(t.id)}
                         >
                           <Trash2 size={11} />
@@ -721,8 +746,8 @@ export default function EncounterAdvisor({ gameData, userProfile, initialSelecte
                     </div>
                     <div className="multi-team-grid">
                       {pair.teams.map((side) => (
-                        <div key={side.label} style={{ background: "var(--bg-elev)", border: "1px solid var(--border)", borderRadius: 10, padding: 10 }}>
-                          <div style={{ display: "flex", justifyContent: "space-between", gap: 6, marginBottom: 6 }}>
+                        <div key={side.label} style={{ background: "var(--bg-elev)", border: "1px solid var(--border)", borderRadius: 10, padding: 10, minWidth: 0 }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", gap: 6, marginBottom: 6, flexWrap: "wrap" }}>
                             <strong style={{ color: "var(--gold)", fontSize: 13 }}>{side.label}</strong>
                             <span className="badge num" style={{ fontSize: 10.5 }}>Build {side.team.avgBuildScore}%</span>
                           </div>
@@ -759,7 +784,20 @@ export default function EncounterAdvisor({ gameData, userProfile, initialSelecte
                               })}
                             </div>
                           )}
-                          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>{side.team.name}</div>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
+                            <div style={{ fontSize: 12, fontWeight: 600 }}>{side.team.name}</div>
+                            {onOpenInSandbox && (
+                              <button
+                                type="button"
+                                className="btn btn-sm"
+                                style={{ padding: "2px 7px", fontSize: 11 }}
+                                onClick={() => onOpenInSandbox({ ids: side.team.members.map((m) => m.characterId) })}
+                                title={`Simulate ${side.label} team DPS`}
+                              >
+                                <Flame size={11} /> DPS Lab
+                              </button>
+                            )}
+                          </div>
                           <TeamSlotsGrid members={side.team.members} onOpenChar={onOpenChar} />
                         </div>
                       ))}
@@ -854,6 +892,7 @@ export default function EncounterAdvisor({ gameData, userProfile, initialSelecte
                           <span className={`badge ${idx === 0 ? "badge-ready" : "badge-gold"}`}>#{idx + 1}</span>
                           <strong style={{ fontSize: 14 }}>{team.name}</strong>
                           <span className="muted" style={{ fontSize: 12 }}>
+                            {" — "}
                             {team.archetype}{team.tierTag ? ` · ${team.tierTag}` : ""} · {formatSourceLabel(team.source)}
                           </span>
                           {team.whitelistBonus > 0 && (
@@ -869,8 +908,13 @@ export default function EncounterAdvisor({ gameData, userProfile, initialSelecte
                           {onOpenInSandbox && (
                             <button
                               className="btn btn-sm btn-primary"
-                              onClick={() => onOpenInSandbox(team.members.map((m) => m.characterId))}
-                              title="Simulate true in-game hit damage & rotation DPS for this team"
+                              onClick={() =>
+                                onOpenInSandbox({
+                                  ids: team.members.map((m) => m.characterId),
+                                  env: !selected?.isEndgame && gameData?.bosses?.[selected?.id] ? { bossId: selected.id } : undefined,
+                                })
+                              }
+                              title="Simulate true in-game hit damage & rotation DPS for this team against this target"
                             >
                               <Flame size={12} /> Open in DPS Lab
                             </button>
@@ -1046,9 +1090,25 @@ export default function EncounterAdvisor({ gameData, userProfile, initialSelecte
                   </span>
                 }
               >
-                <div style={{ marginBottom: 10, fontWeight: 600 }}>
-                  {analysis.bestOverall.name}{" "}
-                  <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>({formatSourceLabel(analysis.bestOverall.source)})</span>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+                  <div style={{ fontWeight: 600 }}>
+                    {analysis.bestOverall.name}{" "}
+                    <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>({formatSourceLabel(analysis.bestOverall.source)})</span>
+                  </div>
+                  {onOpenInSandbox && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={() =>
+                        onOpenInSandbox({
+                          ids: analysis.bestOverall.members.map((m) => m.characterId),
+                          env: !selected?.isEndgame && gameData?.bosses?.[selected?.id] ? { bossId: selected.id } : undefined,
+                        })
+                      }
+                    >
+                      <Flame size={12} /> Open in DPS Lab
+                    </button>
+                  )}
                 </div>
                 <TeamSlotsGrid members={analysis.bestOverall.members} onOpenChar={onOpenChar} />
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
@@ -1141,11 +1201,27 @@ export default function EncounterAdvisor({ gameData, userProfile, initialSelecte
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   {analysis.wishlistTeams.slice(0, 5).map((team) => (
                     <div key={team.key} style={{ padding: 12, background: "var(--bg-elev)", borderRadius: 12, border: "1px solid rgba(192,132,252,0.35)" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
                         <strong>{team.name}</strong>
-                        <span className="badge badge-wishlist">
-                          You own {team.ownedCount}/{team.members.length} · Score {team.theoreticalScore}
-                        </span>
+                        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                          {onOpenInSandbox && (
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() =>
+                                onOpenInSandbox({
+                                  ids: team.members.map((m) => m.characterId),
+                                  env: !selected?.isEndgame && gameData?.bosses?.[selected?.id] ? { bossId: selected.id } : undefined,
+                                })
+                              }
+                            >
+                              <Flame size={12} /> DPS Lab
+                            </button>
+                          )}
+                          <span className="badge badge-wishlist">
+                            You own {team.ownedCount}/{team.members.length} · Score {team.theoreticalScore}
+                          </span>
+                        </div>
                       </div>
                       <TeamSlotsGrid members={team.members} onOpenChar={onOpenChar} />
                     </div>
@@ -1174,7 +1250,7 @@ export default function EncounterAdvisor({ gameData, userProfile, initialSelecte
 
         return (
           <ModalPortal>
-            <div className="modal-backdrop" onClick={() => setInspectingEnemy(null)}>
+            <div className="modal-backdrop" onClick={() => setInspectingEnemy(null)} role="dialog" aria-modal="true" aria-label={b?.name || inspectingEnemy.name}>
               <div className="modal-box" style={{ maxWidth: 740 }} onClick={(e) => e.stopPropagation()}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 12 }}>
                   <div style={{ display: "flex", gap: 12, alignItems: "center", minWidth: 0 }}>

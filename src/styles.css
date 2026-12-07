@@ -382,7 +382,7 @@ a:hover {
 
 .grid-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(305px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(305px, 100%), 1fr));
   gap: 15px;
 }
 
@@ -518,6 +518,39 @@ a:hover {
   gap: 8px;
 }
 
+.dps-team-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 1219px) {
+  .dps-team-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 440px) {
+  .dps-team-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dps-slot-card {
+  align-items: stretch !important;
+  text-align: left !important;
+  padding: 10px !important;
+  gap: 7px !important;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.dps-table th,
+.dps-table td {
+  padding: 7px 8px;
+  font-size: 12.5px;
+}
+
 .multi-team-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
@@ -563,11 +596,18 @@ a:hover {
   align-items: start;
 }
 
+.encounter-hero-card .badge {
+  white-space: normal;
+  max-width: 100%;
+  word-break: break-word;
+  flex-shrink: 1;
+}
+
 .encounter-list {
   display: flex;
   flex-direction: column;
   gap: 7px;
-  max-height: 75vh;
+  max-height: 460px;
   overflow-y: auto;
   padding-right: 4px;
 }
@@ -738,7 +778,7 @@ th {
     grid-template-columns: 1fr;
   }
   .encounter-list {
-    max-height: 240px;
+    max-height: 185px;
   }
   .team-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1167,17 +1207,29 @@ th {
 .card-footer-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 5px;
   margin-top: auto;
   padding-top: 6px;
   border-top: 1px solid rgba(148, 163, 184, 0.10);
 }
 
+.card-footer-actions > .btn-sm {
+  padding: 4px 8px;
+  font-size: 11.5px;
+}
+
 .card-footer-list-icons {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   margin-left: auto;
+  flex-shrink: 0;
+}
+
+.card-footer-list-icons > .btn-sm {
+  padding: 4px 6px;
+  font-size: 11.5px;
 }
 
 .dps-hero-strip {
@@ -1223,5 +1275,169 @@ th {
 @media (max-width: 700px) {
   .stat-strip-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Native Mobile / Safe-Area Padding & Responsive Resolution Scaling */
+html,
+body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.app-shell,
+.app-shell > *,
+.main-area,
+.view-stage,
+.split-layout > *,
+.grid-cards > *,
+.grid-small > *,
+.multi-team-grid > *,
+.tactics-grid > *,
+.tactics-grid-compact > *,
+.form-grid > *,
+.filter-popover-panel > *,
+.card,
+.card > *,
+.tactic-card,
+.modal-box > * {
+  min-width: 0;
+}
+
+.card,
+.tactic-card,
+.modal-box,
+.encounter-hero-card {
+  max-width: 100%;
+}
+
+body {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  -webkit-tap-highlight-color: transparent;
+}
+.main-area {
+  padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 768px) {
+  html,
+  body {
+    font-size: 14px;
+    line-height: 1.48;
+  }
+  .badge {
+    max-width: 100%;
+    white-space: normal;
+    flex-shrink: 0;
+    text-align: left;
+    line-height: 1.35;
+    overflow-wrap: break-word;
+  }
+  .btn {
+    min-height: 36px;
+  }
+  .btn-sm {
+    min-height: 32px;
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+  .input,
+  .select {
+    max-width: 100%;
+    font-size: 13px;
+    padding: 8px 10px;
+  }
+}
+
+@media (max-width: 560px) {
+  .app-shell {
+    padding-top: 52px;
+  }
+  .main-area {
+    padding: 12px 10px calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+  .page-header {
+    gap: 8px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+  }
+  .page-header h2 {
+    font-size: 18px;
+    line-height: 1.24;
+  }
+  .page-header p {
+    font-size: 12.5px;
+    line-height: 1.44;
+  }
+  .toolbar {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .toolbar > * {
+    max-width: 100%;
+  }
+  .card {
+    padding: 12px;
+    border-radius: 12px;
+  }
+  .grid-cards,
+  .grid-small,
+  .multi-team-grid,
+  .tactics-grid,
+  .tactics-grid-compact {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .char-card {
+    padding: 12px;
+    gap: 9px;
+  }
+  .char-card .avatar {
+    width: 48px;
+    height: 48px;
+  }
+  .stat-strip {
+    padding: 6px 7px;
+    gap: 5px;
+  }
+  .stat-cell span {
+    font-size: 10px;
+  }
+  .stat-cell strong {
+    font-size: 12px;
+  }
+  .modal-backdrop {
+    padding: 8px;
+  }
+  .modal-box {
+    padding: 12px;
+    border-radius: 12px;
+    max-height: 92vh;
+  }
+  .modal-footer-bar {
+    position: static !important;
+    margin-top: 12px !important;
+  }
+  .modal-box .tabs,
+  .modal-box .guide-subnav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 6px;
+  }
+  .modal-box .tabs > *,
+  .modal-box .guide-subnav > * {
+    flex-shrink: 0;
+  }
+  .tabs {
+    gap: 6px;
+    padding-bottom: 9px;
+    margin-bottom: 12px;
+  }
+  .btn-chip {
+    padding: 6px 10px;
+    font-size: 12px;
   }
 }

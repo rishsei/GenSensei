@@ -632,12 +632,21 @@ export function buildAccountFarmingPlan(
   }
 
   const dailyRate = gameData?.progressionCosts?.resinRules?.dailyResin || 180;
+  const talentResin = plans.reduce((acc, p) => acc + (p.costs.talentBooks?.resin || 0), 0);
+  const fieldBossResin = plans.reduce((acc, p) => acc + (p.costs.fieldBoss?.resin || 0), 0);
+  const weeklyResin = plans.reduce((acc, p) => acc + (p.costs.weeklyBoss?.resin || 0), 0);
+  const leyLineResin = plans.reduce((acc, p) => acc + (p.costs.leyLines?.resin || 0), 0);
+  const totalResinAll = plans.reduce((acc, p) => acc + p.totalResin, 0);
   const accountTotals = {
-    totalResin: plans.reduce((acc, p) => acc + p.totalResin, 0),
+    totalResin: totalResinAll,
+    talentResin,
+    fieldBossResin,
+    weeklyResin,
+    leyLineResin,
     totalMora: plans.reduce((acc, p) => acc + p.costs.totalMora, 0),
     totalHeroWit: plans.reduce((acc, p) => acc + p.costs.heroWit, 0),
     totalCrowns: plans.reduce((acc, p) => acc + (p.costs.crowns || 0), 0),
-    totalEstimatedDays: Math.round((plans.reduce((acc, p) => acc + p.totalResin, 0) / dailyRate) * 10) / 10,
+    totalEstimatedDays: Math.round((totalResinAll / dailyRate) * 10) / 10,
   };
 
   // Build "Spend Today's 180 Resin" allocation suggestion
@@ -673,11 +682,17 @@ export function buildAccountFarmingPlan(
       budgetLeft -= runs * 40;
     }
   }
-  if (budgetLeft >= 20 && accountTotals.totalMora > 0) {
+  if (budgetLeft >= 20 && (accountTotals.totalMora > 0 || accountTotals.totalHeroWit > 0)) {
     const runs = Math.floor(budgetLeft / 20);
+    const title =
+      accountTotals.totalHeroWit > 0 && accountTotals.totalMora > 0
+        ? "Blossom of Wealth / Revelation (Mora & Hero's Wit)"
+        : accountTotals.totalHeroWit > 0
+        ? "Blossom of Revelation (Hero's Wit EXP)"
+        : "Blossom of Wealth (Mora Ley Lines)";
     todayPlan.push({
       type: "Ley Line",
-      title: "Blossom of Wealth / Revelation (Mora & Hero's Wit)",
+      title,
       runs,
       resin: runs * 20,
     });

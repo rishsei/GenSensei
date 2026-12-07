@@ -616,7 +616,7 @@ export default function RosterManager({
                     <span className={`el-${ch.element}`}>{ch.element?.toUpperCase()}</span>
                     <span>·</span>
                     <WeaponTypeIcon weaponType={ch.weaponType} size={13} />
-                    <span>{ch.weaponType}</span>
+                    <span style={{ textTransform: "capitalize" }}>{ch.weaponType}</span>
                     <span>· {ch.rarity}★</span>
                     {isOwned && <span>· Lv.{entry.level || 1} C{entry.constellation ?? 0}</span>}
                   </div>
@@ -693,10 +693,18 @@ export default function RosterManager({
               )}
 
               <div className="card-footer-actions">
-                <button className={`btn btn-sm ${isOwned ? "btn-primary" : ""}`} onClick={() => quickToggleOwned(ch)}>
+                <button
+                  className={`btn btn-sm ${isOwned ? "btn-primary" : ""}`}
+                  style={{ whiteSpace: "nowrap" }}
+                  onClick={() => quickToggleOwned(ch)}
+                >
                   {isOwned ? "Owned ✓" : "+ Own"}
                 </button>
-                <button className="btn btn-sm" onClick={() => onOpenChar(ch, "mybuild")}>
+                <button
+                  className="btn btn-sm"
+                  style={{ whiteSpace: "nowrap" }}
+                  onClick={() => onOpenChar(ch, "mybuild")}
+                >
                   <Edit3 size={12} /> {isOwned ? "Edit & Swaps" : "Setup"}
                 </button>
                 <div className="card-footer-list-icons">
@@ -808,10 +816,10 @@ export default function RosterManager({
                 Static host mode: /api/enka proxy is unavailable here, so live Enka UID fetch cannot bypass browser CORS. Use Import GOOD .json, or deploy on Vercel, Netlify, Cloudflare Pages, or Node server.
               </div>
             )}
-            <form onSubmit={handleSyncUid} style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+            <form onSubmit={handleSyncUid} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
               <input
                 className="input"
-                style={{ flex: 1 }}
+                style={{ flex: "1 1 180px", minWidth: 0 }}
                 placeholder="e.g. 600000001"
                 value={uidInput}
                 onChange={(e) => setUidInput(e.target.value)}

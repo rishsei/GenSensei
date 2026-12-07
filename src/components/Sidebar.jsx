@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { celestiaEmblem, celestiaSticker, CELESTIA_THEMES, ModalPortal } from "./CelestiaDecor.jsx";
 import {
   Swords,
+  Flame,
   CalendarClock,
   Users,
   ListFilter,
@@ -16,6 +17,7 @@ import {
   Menu,
   X,
   Plus,
+  Edit3,
   HelpCircle,
   Cloud,
 } from "lucide-react";
@@ -28,6 +30,7 @@ export default function Sidebar({
   profileState,
   onSwitchProfile,
   onCreateProfile,
+  onRenameProfile,
   onDeleteProfile,
   savingState,
   cloudSession,
@@ -47,6 +50,8 @@ export default function Sidebar({
   const [resetNotice, setResetNotice] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showAddProfile, setShowAddProfile] = useState(false);
+  const [showRenameProfile, setShowRenameProfile] = useState(false);
+  const [renameProfileVal, setRenameProfileVal] = useState("");
   const [newProfileName, setNewProfileName] = useState("");
   const [cloneOnCreate, setCloneOnCreate] = useState(false);
 
@@ -64,6 +69,7 @@ export default function Sidebar({
       label: "Strategy & Planning",
       items: [
         { id: "advisor", label: "Boss & Endgame Advisor", icon: Swords, badge: encCount },
+        { id: "dps", label: "Team DPS Calculator", icon: Flame, badge: null },
         { id: "farming", label: "Farming & Resin", icon: CalendarClock, badge: null },
       ],
     },
@@ -87,6 +93,17 @@ export default function Sidebar({
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [activeTab]);
+
+  useEffect(() => {
+    if (!showResetModal && !mobileMenuOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key !== "Escape") return;
+      if (showResetModal && !resetBusy) setShowResetModal(false);
+      else if (mobileMenuOpen) setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showResetModal, resetBusy, mobileMenuOpen]);
 
   const activeNavItem = sections.flatMap((s) => s.items).find((i) => i.id === activeTab);
 
@@ -247,7 +264,10 @@ export default function Sidebar({
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
                   }}
-                  onClick={() => onOpenCloudLogin?.()}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenCloudLogin?.();
+                  }}
                   title={
                     cloudSession?.token
                       ? `Signed in as @${cloudSession.username} — click to sync or manage Cloud Account`
@@ -260,7 +280,24 @@ export default function Sidebar({
                   type="button"
                   className="btn btn-sm"
                   style={{ padding: "1px 5px", fontSize: 10 }}
-                  onClick={() => setShowAddProfile((v) => !v)}
+                  onClick={() => {
+                    const activeProf = profileState.profiles.find((p) => p.id === profileState.activeId);
+                    setRenameProfileVal(activeProf?.name || "");
+                    setShowRenameProfile((v) => !v);
+                    setShowAddProfile(false);
+                  }}
+                  title="Rename current profile"
+                >
+                  <Edit3 size={10} />
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  style={{ padding: "1px 5px", fontSize: 10 }}
+                  onClick={() => {
+                    setShowAddProfile((v) => !v);
+                    setShowRenameProfile(false);
+                  }}
                   title="Add friend or alternate account profile"
                 >
                   <Plus size={10} /> Add
@@ -290,14 +327,64 @@ export default function Sidebar({
                 </option>
               ))}
             </select>
+            {showRenameProfile && (
+              <div style={{ marginTop: 6, padding: 6, borderRadius: 7, background: "var(--bg-elev)", border: "1px solid var(--border)", display: "flex", flexDirection: "column", gap: 5 }}>
+                <input
+                  className="input"
+                  autoFocus
+                  style={{ width: "100%", padding: "4px 6px", fontSize: 11.5 }}
+                  placeholder="Profile name..."
+                  value={renameProfileVal}
+                  onChange={(e) => setRenameProfileVal(e.target.value)}
+                  onKeyDown={async (e) => {
+                    if (e.key === "Enter" && renameProfileVal.trim()) {
+                      e.preventDefault();
+                      await onRenameProfile?.(profileState.activeId, renameProfileVal.trim());
+                      setShowRenameProfile(false);
+                    } else if (e.key === "Escape") {
+                      e.stopPropagation();
+                      setShowRenameProfile(false);
+                    }
+                  }}
+                />
+                <div style={{ display: "flex", gap: 4, justifyContent: "flex-end" }}>
+                  <button type="button" className="btn btn-sm" style={{ padding: "2px 6px", fontSize: 10.5 }} onClick={() => setShowRenameProfile(false)}>Cancel</button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    style={{ padding: "2px 6px", fontSize: 10.5 }}
+                    disabled={!renameProfileVal.trim()}
+                    onClick={async () => {
+                      await onRenameProfile?.(profileState.activeId, renameProfileVal.trim());
+                      setShowRenameProfile(false);
+                    }}
+                  >
+                    Rename
+                  </button>
+                </div>
+              </div>
+            )}
             {showAddProfile && (
               <div style={{ marginTop: 6, padding: 6, borderRadius: 7, background: "var(--bg-elev)", border: "1px solid var(--border)", display: "flex", flexDirection: "column", gap: 5 }}>
                 <input
                   className="input"
+                  autoFocus
                   style={{ width: "100%", padding: "4px 6px", fontSize: 11.5 }}
                   placeholder="Friend or Alt name..."
                   value={newProfileName}
                   onChange={(e) => setNewProfileName(e.target.value)}
+                  onKeyDown={async (e) => {
+                    if (e.key === "Enter" && newProfileName.trim()) {
+                      e.preventDefault();
+                      await onCreateProfile?.({ name: newProfileName, cloneCurrent: cloneOnCreate });
+                      setNewProfileName("");
+                      setCloneOnCreate(false);
+                      setShowAddProfile(false);
+                    } else if (e.key === "Escape") {
+                      e.stopPropagation();
+                      setShowAddProfile(false);
+                    }
+                  }}
                 />
                 <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 10.5, cursor: "pointer" }}>
                   <input type="checkbox" checked={cloneOnCreate} onChange={(e) => setCloneOnCreate(e.target.checked)} />
@@ -335,7 +422,10 @@ export default function Sidebar({
             className="btn btn-sm"
             style={{ padding: "2px 7px", fontSize: 10.5 }}
             title="Share GenSensei link or roster snapshot with friends"
-            onClick={() => onOpenShare?.()}
+            onClick={() => {
+              setMobileMenuOpen(false);
+              onOpenShare?.();
+            }}
           >
             <Share2 size={10} /> Share
           </button>
@@ -393,6 +483,7 @@ export default function Sidebar({
             className="btn btn-sm danger-btn"
             style={{ padding: "2px 6px", fontSize: 10.5 }}
             onClick={() => {
+              setMobileMenuOpen(false);
               setResetNotice("");
               setShowResetModal(true);
             }}
@@ -405,7 +496,7 @@ export default function Sidebar({
 
       {showResetModal && (
         <ModalPortal>
-        <div className="modal-backdrop" onClick={() => !resetBusy && setShowResetModal(false)}>
+        <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => !resetBusy && setShowResetModal(false)}>
           <div className="modal-box" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
               <h3 style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, color: "var(--red)" }}>

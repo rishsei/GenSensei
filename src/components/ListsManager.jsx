@@ -19,7 +19,7 @@ import {
   rankWhitelistFiveStarWeapons,
   computePullRoadmap,
 } from "../engine/teamMatcher.js";
-import { ElementIcon, WeaponTypeIcon, CollapsibleCard, CharSplashBackdrop, broadcastGroupCollapse, normalizeElement } from "./CelestiaDecor.jsx";
+import { ElementIcon, WeaponTypeIcon, CollapsibleCard, CharSplashBackdrop, broadcastGroupCollapse, normalizeElement, EditableNumInput } from "./CelestiaDecor.jsx";
 
 export default function ListsManager({
   gameData,
@@ -245,7 +245,7 @@ export default function ListsManager({
         }
       >
         <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-end" }}>
-          <div className="field" style={{ minWidth: 240, flex: 1 }}>
+          <div className="field" style={{ minWidth: "min(240px, 100%)", flex: 1 }}>
             <label>Quick Add Character to List</label>
             <div style={{ position: "relative" }}>
               <Search size={14} style={{ position: "absolute", left: 10, top: 10, color: "var(--text-muted)" }} />
@@ -268,24 +268,23 @@ export default function ListsManager({
           </div>
           <div className="field">
             <label>Non-Endgame Whitelist Bonus (+pts/unit)</label>
-            <input
-              className="input"
-              type="number"
-              min="0"
-              max="50"
+            <EditableNumInput
+              min={0}
+              max={50}
+              fallback={12}
+              emptyCommit={0}
               value={bonus}
-              onChange={(e) => onUpdatePrefs({ nonEndgameWhitelistBonus: Number(e.target.value) || 0 })}
+              onCommit={(v) => onUpdatePrefs({ nonEndgameWhitelistBonus: v })}
             />
           </div>
           <div className="field">
             <label>Ready Build Score Threshold</label>
-            <input
-              className="input"
-              type="number"
-              min="40"
-              max="95"
+            <EditableNumInput
+              min={40}
+              max={95}
+              fallback={70}
               value={minReadyScore}
-              onChange={(e) => onUpdatePrefs({ minReadyScore: Number(e.target.value) || 70 })}
+              onCommit={(v) => onUpdatePrefs({ minReadyScore: v })}
             />
           </div>
         </div>
@@ -362,48 +361,52 @@ export default function ListsManager({
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "flex-end", marginBottom: 14 }}>
           <div className="field">
             <label>Primogems</label>
-            <input
-              className="input"
+            <EditableNumInput
               style={{ width: 115 }}
-              type="number"
-              min="0"
+              min={0}
+              fallback={0}
+              emptyCommit={0}
+              ariaLabel="Primogems"
               value={roadmap.budget.primos}
-              onChange={(e) => onUpdatePullBudget?.({ primogems: Math.max(0, Number(e.target.value) || 0) })}
+              onCommit={(v) => onUpdatePullBudget?.({ primogems: v })}
             />
           </div>
           <div className="field">
             <label>Intertwined Fates</label>
-            <input
-              className="input"
+            <EditableNumInput
               style={{ width: 115 }}
-              type="number"
-              min="0"
+              min={0}
+              fallback={0}
+              emptyCommit={0}
+              ariaLabel="Intertwined Fates"
               value={roadmap.budget.fates}
-              onChange={(e) => onUpdatePullBudget?.({ fates: Math.max(0, Number(e.target.value) || 0) })}
+              onCommit={(v) => onUpdatePullBudget?.({ fates: v })}
             />
           </div>
           <div className="field">
             <label>Char Banner Pity (0–89)</label>
-            <input
-              className="input"
+            <EditableNumInput
               style={{ width: 120 }}
-              type="number"
-              min="0"
-              max="89"
+              min={0}
+              max={89}
+              fallback={0}
+              emptyCommit={0}
+              ariaLabel="Char Banner Pity (0–89)"
               value={roadmap.budget.charPity}
-              onChange={(e) => onUpdatePullBudget?.({ charPity: Math.min(89, Math.max(0, Number(e.target.value) || 0)) })}
+              onCommit={(v) => onUpdatePullBudget?.({ charPity: v })}
             />
           </div>
           <div className="field">
             <label>Weapon Pity (0–79)</label>
-            <input
-              className="input"
+            <EditableNumInput
               style={{ width: 120 }}
-              type="number"
-              min="0"
-              max="79"
+              min={0}
+              max={79}
+              fallback={0}
+              emptyCommit={0}
+              ariaLabel="Weapon Pity (0–79)"
               value={roadmap.budget.weaponPity}
-              onChange={(e) => onUpdatePullBudget?.({ weaponPity: Math.min(79, Math.max(0, Number(e.target.value) || 0)) })}
+              onCommit={(v) => onUpdatePullBudget?.({ weaponPity: v })}
             />
           </div>
           <label style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12.5, paddingBottom: 8, cursor: "pointer" }}>
@@ -416,7 +419,12 @@ export default function ListsManager({
           </label>
           <div style={{ marginLeft: "auto", display: "flex", gap: 8, flexWrap: "wrap" }}>
             <span className="badge badge-gold num">Soft Pity in {roadmap.charSoftNeeded} pulls</span>
-            <span className="badge badge-ready num">Est. Limited 5★ Budget: {roadmap.expectedLimitedFiveStars}</span>
+            <span
+              className="badge badge-ready num"
+              title="Average uses ~62.5 pulls per 5★ (~94 for featured on 50/50); Guaranteed assumes losing 50/50 at 78 pity."
+            >
+              ~{roadmap.avgLimitedFiveStars ?? roadmap.expectedLimitedFiveStars} Avg Limited 5★ ({roadmap.guaranteedLimitedFiveStars ?? roadmap.expectedLimitedFiveStars} Guaranteed)
+            </span>
           </div>
         </div>
 
@@ -627,7 +635,12 @@ export default function ListsManager({
                         <div className="muted" style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11.5, marginTop: 2, flexWrap: "wrap" }}>
                           <WeaponTypeIcon weaponType={item.weapon.type} size={13} />
                           <span>{(item.weapon.type || "").toUpperCase()}</span>
-                          {item.weapon.substat && <span>· {item.weapon.substat}</span>}
+                          {item.weapon.substat && (
+                            <>
+                              <span>·</span>
+                              <span>{item.weapon.substat}</span>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>

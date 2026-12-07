@@ -140,9 +140,17 @@ export default function CloudLoginModal({
     onSignedOut?.();
   };
 
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") onClose?.();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   return (
     <ModalPortal>
-      <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={onClose}>
         <div className="modal-box" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 12 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -155,8 +163,8 @@ export default function CloudLoginModal({
           </div>
 
           <p className="muted" style={{ fontSize: 12.5, marginTop: 0, lineHeight: 1.5 }}>
-            Save your <strong>Roster, Whitelist, Blacklist, Wishlist &amp; Resin</strong> to a personal Username + PIN so
-            opening in <strong>Incognito</strong> or another device brings back all your data in seconds.
+            Sign in to load &amp; sync your <strong>Roster, Whitelist, Blacklist, Wishlist &amp; Resin</strong> directly with{" "}
+            <strong>gen-sensei.vercel.app</strong> using your Username + PIN.
           </p>
 
           {cloudStatus && !cloudStatus.configured && (
@@ -172,10 +180,13 @@ export default function CloudLoginModal({
               }}
             >
               <strong style={{ color: "var(--amber)", display: "flex", alignItems: "center", gap: 6 }}>
-                <CloudOff size={14} /> Cloud KV Database Not Linked Yet
+                <CloudOff size={14} />{" "}
+                {cloudStatus.networkError ? "Offline or Unreachable Server" : "Cloud KV Database Not Linked Yet"}
               </strong>
               <div style={{ marginTop: 4 }}>
-                Connect <strong>Upstash Redis / Vercel KV</strong> in your Vercel Storage settings (or run via local Node server) to activate cloud sync across browsers.
+                {cloudStatus.networkError
+                  ? "Could not reach gen-sensei.vercel.app. Check your internet connection — you can still try signing in once online."
+                  : "Cloud storage service is currently unavailable on the server."}
               </div>
             </div>
           )}
@@ -211,7 +222,7 @@ export default function CloudLoginModal({
                 )}
               </div>
 
-              {error && <div className="badge badge-missing" style={{ padding: "8px 10px", borderRadius: 8 }}>{error}</div>}
+              {error && <div className="badge badge-blacklist" style={{ padding: "8px 10px", borderRadius: 8 }}>{error}</div>}
               {notice && <div className="badge badge-ready" style={{ padding: "8px 10px", borderRadius: 8 }}>{notice}</div>}
 
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -338,7 +349,7 @@ export default function CloudLoginModal({
                 </label>
               )}
 
-              {error && <div className="badge badge-missing" style={{ padding: "8px 10px", borderRadius: 8 }}>{error}</div>}
+              {error && <div className="badge badge-blacklist" style={{ padding: "8px 10px", borderRadius: 8 }}>{error}</div>}
               {notice && <div className="badge badge-ready" style={{ padding: "8px 10px", borderRadius: 8 }}>{notice}</div>}
 
               <button type="submit" className="btn btn-primary" disabled={busy}>

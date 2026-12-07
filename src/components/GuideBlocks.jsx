@@ -18,6 +18,26 @@ import {
 } from "lucide-react";
 import { ElementIcon, WeaponTypeIcon } from "./CelestiaDecor.jsx";
 
+function cleanGuideBulletList(items = [], excludeSet = null) {
+  const seen = new Set();
+  const out = [];
+  for (const raw of items || []) {
+    if (!raw || typeof raw !== "string") continue;
+    const parts = raw
+      .split(/\s*(?:•|\n+\s*[\*\-•])\s*/)
+      .map((s) => s.replace(/^[\s•*\-–]+/, "").trim())
+      .filter((s) => s.length >= 12);
+    for (const p of parts) {
+      const norm = p.toLowerCase();
+      if (excludeSet && excludeSet.has(norm)) continue;
+      if (seen.has(norm)) continue;
+      seen.add(norm);
+      out.push(p);
+    }
+  }
+  return out;
+}
+
 function classifyComboToken(tok) {
   if (!tok) return "neutral";
   if (tok === "→" || tok === ">" || tok === "/") return "arrow";
@@ -364,7 +384,11 @@ export default function CuratedCharacterGuide({
             </div>
           )}
 
-          {(cg.pros?.length > 0 || cg.cons?.length > 0) && (
+          {(cg.pros?.length > 0 || cg.cons?.length > 0) && (() => {
+            const cleanCons = cleanGuideBulletList(cg.cons);
+            const consSet = new Set(cleanCons.map((s) => s.toLowerCase()));
+            const cleanPros = cleanGuideBulletList(cg.pros, consSet);
+            return (cleanPros.length > 0 || cleanCons.length > 0) && (
             <div className="card">
               <div className="pros-cons-grid">
                 <div>
@@ -372,7 +396,7 @@ export default function CuratedCharacterGuide({
                     <CheckCircle2 size={12} /> Strengths
                   </div>
                   <ul className="guide-bullet-list">
-                    {cg.pros.slice(0, 6).map((p, i) => (
+                    {cleanPros.slice(0, 6).map((p, i) => (
                       <li key={i}>{p}</li>
                     ))}
                   </ul>
@@ -382,14 +406,15 @@ export default function CuratedCharacterGuide({
                     <AlertTriangle size={12} /> Weaknesses &amp; Caveats
                   </div>
                   <ul className="guide-bullet-list">
-                    {cg.cons.slice(0, 6).map((c, i) => (
+                    {cleanCons.slice(0, 6).map((c, i) => (
                       <li key={i}>{c}</li>
                     ))}
                   </ul>
                 </div>
               </div>
             </div>
-          )}
+            );
+          })()}
 
           <div className="card">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10, flexWrap: "wrap", gap: 8 }}>

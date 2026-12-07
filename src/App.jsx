@@ -12,6 +12,7 @@ import ListsManager from "./components/ListsManager.jsx";
 import WeaponsArchive from "./components/WeaponsArchive.jsx";
 import ArtifactsArchive from "./components/ArtifactsArchive.jsx";
 import ReferenceDatabase from "./components/ReferenceDatabase.jsx";
+import DamageSandbox from "./components/DamageSandbox.jsx";
 import CharacterModal from "./components/CharacterModal.jsx";
 import ShareModal from "./components/ShareModal.jsx";
 import CloudLoginModal from "./components/CloudLoginModal.jsx";
@@ -30,6 +31,7 @@ import {
   getStorageMode,
   selectProfile,
   createProfile,
+  renameProfile,
   deleteProfile,
   listProfiles,
   applyCloudVaultToIdb,
@@ -41,6 +43,7 @@ import {
 export default function App() {
   const [activeTab, setActiveTab] = useState("advisor");
   const [selectedEncounterId, setSelectedEncounterId] = useState(null);
+  const [sandboxSeed, setSandboxSeed] = useState(null);
   const [gameData, setGameData] = useState(null);
   const [userProfile, setUserProfile] = useState(null);
   const [profileState, setProfileState] = useState({ activeId: "default", profiles: [{ id: "default", name: "Main Account" }] });
@@ -103,8 +106,9 @@ export default function App() {
   }, [activeTab]);
 
   useEffect(() => {
+    const isNativeApp = typeof window !== "undefined" && Boolean(window.Capacitor?.isNativePlatform?.());
     const currentBuildId = typeof __APP_BUILD_ID__ !== "undefined" ? __APP_BUILD_ID__ : "";
-    if (!currentBuildId || typeof window === "undefined") return;
+    if (isNativeApp || !currentBuildId || typeof window === "undefined") return;
     let cancelled = false;
     const checkLatestVersion = async () => {
       try {
@@ -214,6 +218,17 @@ export default function App() {
       setSavingState("Saved");
     } catch (err) {
       setSavingState(`Delete Error: ${err.message}`);
+    }
+  };
+
+  const handleRenameProfile = async (id, name) => {
+    setSavingState("Renaming...");
+    try {
+      const res = await renameProfile(id, name);
+      setProfileState({ activeId: res.activeId, profiles: res.profiles });
+      setSavingState("Saved");
+    } catch (err) {
+      setSavingState(`Rename Error: ${err.message}`);
     }
   };
 
@@ -393,6 +408,11 @@ export default function App() {
     setActiveTab("advisor");
   };
 
+  const openTeamInSandbox = (seed) => {
+    if (seed) setSandboxSeed(seed);
+    setActiveTab("dps");
+  };
+
   if (loading) {
     return <LoadingScreen />;
   }
@@ -417,6 +437,7 @@ export default function App() {
           profileState={profileState}
           onSwitchProfile={handleSwitchProfile}
           onCreateProfile={handleCreateProfile}
+          onRenameProfile={handleRenameProfile}
           onDeleteProfile={handleDeleteProfile}
           savingState={savingState}
           cloudSession={cloudSession}
@@ -479,9 +500,19 @@ export default function App() {
                 userProfile={userProfile}
                 initialSelectedId={selectedEncounterId}
                 onOpenChar={openCharacterModal}
+                onOpenInSandbox={openTeamInSandbox}
                 onShareTeam={openShareTeam}
                 onApplySwap={handleApplyProfileSwap}
                 onUpdateSavedTeams={handleUpdateSavedTeams}
+              />
+            )}
+            {activeTab === "dps" && (
+              <DamageSandbox
+                gameData={gameData}
+                userProfile={userProfile}
+                initialTeamIds={sandboxSeed}
+                onOpenChar={openCharacterModal}
+                onShareTeam={openShareTeam}
               />
             )}
             {activeTab === "farming" && (
@@ -546,12 +577,15 @@ export default function App() {
                 userProfile={userProfile}
                 onOpenChar={openCharacterModal}
                 onOpenBoss={openBossInAdvisor}
+                onOpenInSandbox={openTeamInSandbox}
               />
             )}
             {activeTab === "guide" && (
               <HowToUsePage
+                gameData={gameData}
                 onNavigate={(tabId) => setActiveTab(tabId)}
                 onOpenShare={openShareRoster}
+                onOpenCloudLogin={() => setShowCloudModal(true)}
               />
             )}
           </div>
@@ -559,6 +593,7 @@ export default function App() {
 
         {showCreditsModal && (
           <CreditsModal
+            gameData={gameData}
             onClose={() => setShowCreditsModal(false)}
             onOpenGuide={() => setActiveTab("guide")}
           />
@@ -624,6 +659,11 @@ export default function App() {
             onToggleList={handleToggleList}
             onOpenChar={openCharacterModal}
             onShareChar={openShareCharacter}
+            onOpenInDps={(charId) => {
+              setModalChar(null);
+              setSharedCharOverride(null);
+              openTeamInSandbox({ ids: [charId] });
+            }}
             sharedEntryOverride={sharedCharOverride}
             onClose={() => {
               setModalChar(null);
@@ -650,6 +690,11 @@ export default function App() {
               clearShareHash();
               setShareModal(null);
               if (ch) openCharacterModal(ch, build?.owned ? "mybuild" : "guide", build);
+            }}
+            onOpenTeamFromShare={(payload) => {
+              clearShareHash();
+              setShareModal(null);
+              if (payload) openTeamInSandbox(payload);
             }}
             onImportFriendProfile={async (friendName, payload) => {
               const res = await createProfile({ name: friendName, initialProfile: payload });

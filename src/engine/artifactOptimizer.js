@@ -789,16 +789,38 @@ export function applyBuildPresetToProfile(userProfile, targetCharId, preset, gam
     }
   }
 
-  // 3. Ensure selectedBuildId + weapon/artifact metadata stay in sync and recalculate stats
+  // 3. Ensure build, level, talents, artifacts, and weapon metadata stay in sync and recalculate stats
   const finalTarget = { ...(nextProfile.ownedCharacters?.[targetCharId] || {}) };
   if (preset.selectedBuildId) finalTarget.selectedBuildId = preset.selectedBuildId;
+  if (preset.level !== undefined) finalTarget.level = Number(preset.level) || finalTarget.level || 90;
+  if (preset.constellation !== undefined) finalTarget.constellation = Number(preset.constellation) || 0;
+  if (preset.talents) finalTarget.talents = { ...(finalTarget.talents || {}), ...preset.talents };
+  if (preset.artifactSetId !== undefined) finalTarget.artifactSetId = preset.artifactSetId;
+  if (preset.artifactSet2Id !== undefined) finalTarget.artifactSet2Id = preset.artifactSet2Id;
+  if (preset.sandsStat !== undefined) finalTarget.sandsStat = preset.sandsStat;
+  if (preset.gobletStat !== undefined) finalTarget.gobletStat = preset.gobletStat;
+  if (preset.circletStat !== undefined) finalTarget.circletStat = preset.circletStat;
   if (preset.weaponId) {
     finalTarget.weaponId = preset.weaponId;
     finalTarget.weaponLevel = preset.weaponLevel ?? finalTarget.weaponLevel ?? 90;
     finalTarget.weaponRefinement = preset.weaponRefinement ?? finalTarget.weaponRefinement ?? 1;
   }
   const tChar = gameData?.characters?.[targetCharId];
-  if (tChar) {
+  const hasGoodPieces = (finalTarget.goodArtifacts || []).length > 0;
+  if (hasGoodPieces && tChar) {
+    finalTarget.stats = calculateCharacterStatsFromGear({
+      charData: tChar,
+      level: finalTarget.level || 90,
+      ascension: finalTarget.ascension ?? null,
+      weaponData: finalTarget.weaponId ? gameData?.weapons?.[finalTarget.weaponId] : null,
+      weaponLevel: finalTarget.weaponLevel || 90,
+      artifacts: finalTarget.goodArtifacts || [],
+      gameData,
+    });
+    finalTarget.statsSource = "calculated-from-preset";
+  } else if (preset.stats) {
+    finalTarget.stats = { ...preset.stats };
+  } else if (tChar) {
     finalTarget.stats = calculateCharacterStatsFromGear({
       charData: tChar,
       level: finalTarget.level || 90,

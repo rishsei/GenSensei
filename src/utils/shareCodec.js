@@ -74,13 +74,22 @@ export async function decodeShareToken(hashOrToken) {
   return parsed;
 }
 
+export function getPublicShareBaseUrl() {
+  if (typeof window === "undefined") return "https://gen-sensei.vercel.app/";
+  const proto = window.location.protocol || "";
+  const host = window.location.hostname || "";
+  const isCapacitorNative =
+    Boolean(window.Capacitor?.isNativePlatform?.()) ||
+    proto === "capacitor:" ||
+    proto === "file:" ||
+    (host === "localhost" && proto === "https:");
+  if (isCapacitorNative) return "https://gen-sensei.vercel.app/";
+  return `${window.location.origin}${window.location.pathname}`;
+}
+
 export async function createShareUrl(payload) {
   const token = await encodeShareToken(payload);
-  const base =
-    typeof window !== "undefined"
-      ? `${window.location.origin}${window.location.pathname}`
-      : "https://gensensei.app/";
-  return `${base}#share=${token}`;
+  return `${getPublicShareBaseUrl()}#share=${token}`;
 }
 
 function compactCharEntry(entry) {

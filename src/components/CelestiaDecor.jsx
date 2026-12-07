@@ -391,11 +391,11 @@ export function StarRating({ value = 0, max = 5, size = 13, showValue = true, su
   const pct = Math.max(0, Math.min(100, (clamped / max) * 100));
   const tierColor =
     clamped >= 4.5
-      ? "#f5d07a"
+      ? "var(--gold)"
       : clamped >= 4.0
       ? "var(--green)"
       : clamped >= 3.0
-      ? "#38bdf8"
+      ? "var(--blue)"
       : "var(--amber)";
 
   return (
@@ -478,6 +478,73 @@ export function CharSplashBackdrop({ character }) {
       className="char-card-splash-bg"
       onError={(e) => {
         e.currentTarget.style.display = "none";
+      }}
+    />
+  );
+}
+
+/**
+ * Number input that retains an un-coerced draft string while focused so clearing
+ * (e.g. "0" -> "" -> "15") never flashes a leading "015" prefix.
+ */
+export function EditableNumInput({
+  value,
+  onCommit,
+  min = -Infinity,
+  max = Infinity,
+  fallback = 0,
+  emptyCommit = undefined,
+  step,
+  style,
+  className = "input",
+  ariaLabel,
+  disabled = false,
+}) {
+  const [draft, setDraft] = useState(null);
+  const clamp = (raw) => {
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  };
+  return (
+    <input
+      className={className}
+      type="number"
+      step={step}
+      min={Number.isFinite(min) ? min : undefined}
+      max={Number.isFinite(max) ? max : undefined}
+      aria-label={ariaLabel}
+      disabled={disabled}
+      style={style}
+      value={draft !== null ? draft : String(value ?? fallback)}
+      onFocus={() => {
+        setDraft(String(value ?? fallback));
+      }}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setDraft(raw);
+        if (raw.trim() === "" || raw.trim() === "-") {
+          if (emptyCommit !== undefined) onCommit(emptyCommit);
+          return;
+        }
+        const parsed = Number(raw);
+        if (Number.isFinite(parsed)) {
+          onCommit(Math.min(max, Math.max(min, parsed)));
+        }
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.currentTarget.blur();
+        }
+      }}
+      onBlur={() => {
+        if (draft === null) return;
+        if (draft.trim() === "" || draft.trim() === "-") {
+          onCommit(clamp(fallback));
+        } else {
+          onCommit(clamp(draft));
+        }
+        setDraft(null);
       }}
     />
   );

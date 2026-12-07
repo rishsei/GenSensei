@@ -5,7 +5,7 @@ import {
   rankDustOfEnlightenmentCandidates,
   analyzeArtifactVault,
 } from "../engine/artifactGrader.js";
-import { CollapsibleCard } from "./CelestiaDecor.jsx";
+import { CollapsibleCard, EditableNumInput } from "./CelestiaDecor.jsx";
 import { formatGoodStatKey } from "../utils/formatters.js";
 
 export default function ArtifactsArchive({ gameData, userProfile, onOpenChar, onUpdatePrefs }) {
@@ -113,7 +113,7 @@ export default function ArtifactsArchive({ gameData, userProfile, onOpenChar, on
                   <div key={dom.domainName} style={{ background: "var(--bg-elev)", border: "1px solid var(--border)", borderRadius: 9, padding: "8px 10px", fontSize: 12 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
                       <strong>#{idx + 1} {dom.domainName}</strong>
-                      <span className="badge badge-gold num">{dom.characterCount} chars</span>
+                      <span className="badge badge-gold num">{dom.characterCount} {dom.characterCount === 1 ? "char" : "chars"}</span>
                     </div>
                     <div className="muted" style={{ fontSize: 11.5, marginTop: 3 }}>
                       Sets: {dom.sets.map((s) => s.artifact.name).join(" + ")}
@@ -133,7 +133,7 @@ export default function ArtifactsArchive({ gameData, userProfile, onOpenChar, on
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                     {domainPlan.strongboxTargets.slice(0, 6).map((sb) => (
                       <span key={sb.setId} className="badge badge-ready num">
-                        {sb.artifact.name} ({sb.characters.length} chars)
+                        {sb.artifact.name} ({sb.characters.length} {sb.characters.length === 1 ? "char" : "chars"})
                       </span>
                     ))}
                   </div>
@@ -149,13 +149,14 @@ export default function ArtifactsArchive({ gameData, userProfile, onOpenChar, on
                     {onUpdatePrefs && (
                       <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5 }} title="Highlights pieces you can craft right now in green and sorts them first">
                         <span className="muted">Elixirs Owned:</span>
-                        <input
-                          className="input"
-                          type="number"
-                          min="0"
+                        <EditableNumInput
+                          min={0}
+                          fallback={0}
+                          emptyCommit={0}
+                          ariaLabel="Elixirs Owned"
                           style={{ width: 62, padding: "2px 6px", fontSize: 12 }}
                           value={ownedElixirs}
-                          onChange={(e) => onUpdatePrefs({ sanctifyingElixir: Math.max(0, Number(e.target.value) || 0) })}
+                          onCommit={(v) => onUpdatePrefs({ sanctifyingElixir: v })}
                         />
                       </div>
                     )}
@@ -175,11 +176,11 @@ export default function ArtifactsArchive({ gameData, userProfile, onOpenChar, on
                         style={{ background: "var(--bg-elev)", border: "1px solid var(--border)", borderRadius: 8, padding: "6px 9px", fontSize: 11.5, cursor: "pointer" }}
                         onClick={() => onOpenChar(el.character, "mybuild")}
                       >
-                        <div style={{ display: "flex", justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
-                          <span>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                          <span style={{ flex: "1 1 150px", minWidth: 0 }}>
                             <strong>{el.character.name}</strong> · <span style={{ textTransform: "uppercase" }}>{el.slot}</span> ({el.recommendedMainStat})
                           </span>
-                          <span className={`badge num ${ownedElixirs >= el.elixirCost ? "badge-ready" : "badge-gold"}`} style={{ fontSize: 10 }}>
+                          <span className={`badge num ${ownedElixirs >= el.elixirCost ? "badge-ready" : "badge-gold"}`} style={{ fontSize: 10, whiteSpace: "nowrap", flexShrink: 0 }}>
                             {el.elixirCost} Elixirs {ownedElixirs >= el.elixirCost ? "✓ Craftable" : ""}
                           </span>
                         </div>
@@ -207,13 +208,14 @@ export default function ArtifactsArchive({ gameData, userProfile, onOpenChar, on
             onUpdatePrefs && (
               <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }} title="Tracks how many Dust of Enlightenment charges you own (1 charge per 5★ reshape)">
                 <span className="muted">Dust Owned:</span>
-                <input
-                  className="input"
-                  type="number"
-                  min="0"
+                <EditableNumInput
+                  min={0}
+                  fallback={0}
+                  emptyCommit={0}
+                  ariaLabel="Dust Owned"
                   style={{ width: 62, padding: "3px 6px", fontSize: 12 }}
                   value={ownedDust}
-                  onChange={(e) => onUpdatePrefs({ dustOfEnlightenment: Math.max(0, Number(e.target.value) || 0) })}
+                  onCommit={(v) => onUpdatePrefs({ dustOfEnlightenment: v })}
                 />
                 {ownedDust > 0 && (
                   <span className="badge badge-ready num" style={{ fontSize: 10.5 }}>

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Share2, Copy, Check, Users, Swords, Sparkles, X, Download } from "lucide-react";
 import { ModalPortal, ElementIcon } from "./CelestiaDecor.jsx";
-import { createShareUrl, buildRosterSharePayload } from "../utils/shareCodec.js";
+import { createShareUrl, buildRosterSharePayload, getPublicShareBaseUrl } from "../utils/shareCodec.js";
 
 /**
  * Unified Outgoing Share & Incoming Friend Link Modal.
@@ -43,8 +43,7 @@ export default function ShareModal({
     setEncoding(true);
     setCopied(false);
     if (includeSiteOnly) {
-      const url = typeof window !== "undefined" ? `${window.location.origin}${window.location.pathname}` : "/";
-      setShareUrl(url);
+      setShareUrl(getPublicShareBaseUrl());
       setEncoding(false);
       return;
     }
@@ -72,12 +71,20 @@ export default function ShareModal({
     }
   };
 
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") onClose?.();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   if (mode === "incoming" && effectivePayload) {
     const t = effectivePayload.t;
     const sender = effectivePayload.fromName || "A Friend";
     return (
       <ModalPortal>
-        <div className="modal-backdrop" onClick={onClose}>
+        <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={onClose}>
           <div className="modal-box" style={{ maxWidth: 540 }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 10 }}>
               <h3 style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, color: "var(--gold)" }}>
@@ -227,7 +234,7 @@ export default function ShareModal({
 
   return (
     <ModalPortal>
-      <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={onClose}>
         <div className="modal-box" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 8 }}>
             <h3 style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, color: "var(--gold)" }}>
