@@ -434,6 +434,7 @@ export default function SenseiChatbot({
           role: "assistant",
           text: res.reply,
           model: res.model,
+          fallbackFrom: res.fallbackFrom || null,
           keySource: res.keySource,
           ts: new Date().toISOString(),
         },
@@ -751,7 +752,12 @@ export default function SenseiChatbot({
               <div key={m.id} className={`sensei-msg ${m.role === "user" ? "is-user" : "is-assistant"}`}>
                 <div className="sensei-msg-meta">
                   <strong>{m.role === "user" ? "You" : "GenSensei"}</strong>
-                  {m.model && <span className="muted" style={{ fontSize: 10.5 }}>{m.model}</span>}
+                  {m.model && (
+                    <span className="muted" style={{ fontSize: 10.5 }}>
+                      {m.model}
+                      {m.fallbackFrom ? ` (fallback from ${m.fallbackFrom})` : ""}
+                    </span>
+                  )}
                   {m.role === "assistant" && (
                     <button
                       type="button"

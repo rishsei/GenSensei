@@ -171,27 +171,9 @@ function parseUpstreamError(status, payload, rawText) {
   return createHttpError(status >= 400 && status < 600 ? status : 502, msg, "UPSTREAM_ERROR");
 }
 
-export async function runGeminiChat({ body, headers, env } = {}) {
-  const serverKey = getEnv(env, "GEMINI_API_KEY");
-  const clientKey = getHeader(headers, "x-gemini-api-key").trim();
-  const preferClientKey = getHeader(headers, "x-use-client-key") === "1";
+const FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
 
-  const apiKey = preferClientKey && clientKey ? clientKey : serverKey || clientKey;
-  if (!apiKey) {
-    throw createHttpError(
-      401,
-      "No Gemini API key configured. Set GEMINI_API_KEY on the server or add your own free Google AI Studio key inside AI Sensei Settings.",
-      "MISSING_API_KEY"
-    );
-  }
-
-  const keySource = apiKey === serverKey && !(preferClientKey && clientKey) ? "server" : "byok";
-  const model = resolveModel(body?.model, env);
-  const systemInstruction = String(body?.systemInstruction || body?.system_instruction || "")
-    .trim()
-    .slice(0, MAX_SYSTEM_CHARS);
-  const inputSteps = normalizeMessagesToSteps(body?.messages);
-
+async function callSingleModel({ apiKey, model, systemInstruction, inputSteps }) {
   const requestPayload = {
     model,
     store: false,
@@ -225,7 +207,7 @@ export async function runGeminiChat({ body, headers, env } = {}) {
     }
   } catch (err) {
     if (err?.name === "AbortError") {
-      throw createHttpError(504, "Gemini request timed out. Try a shorter prompt or switch to Gemini Helium.", "TIMEOUT");
+      throw createHttpError(504, "Gemini request timed out. Try a shorter prompt or switch to Gemini 3.5 Flash-Lite.", "TIMEOUT");
     }
     throw createHttpError(502, `Could not reach Gemini API: ${err?.message || "Network error"}`, "NETWORK_ERROR");
   } finally {
@@ -241,11 +223,57 @@ export async function runGeminiChat({ body, headers, env } = {}) {
     throw createHttpError(502, "Gemini returned an empty response. Please try rephrasing your question.", "EMPTY_REPLY");
   }
 
-  return {
-    ok: true,
-    reply,
-    model: parsed?.model || model,
-    keySource,
-    usage: parsed?.usage || null,
-  };
+  return { reply, model: parsed?.model || model, usage: parsed?.usage || null };
+}
+
+export async function runGeminiChat({ body, headers, env } = {}) {
+  const serverKey = getEnv(env, "GEMINI_API_KEY");
+  const clientKey = getHeader(headers, "x-gemini-api-key").trim();
+  const preferClientKey = getHeader(headers, "x-use-client-key") === "1";
+
+  const apiKey = preferClientKey && clientKey ? clientKey : serverKey || clientKey;
+  if (!apiKey) {
+    throw createHttpError(
+      401,
+      "No Gemini API key configured. Set GEMINI_API_KEY on the server or add your own free Google AI Studio key inside AI Sensei Settings.",
+      "MISSING_API_KEY"
+    );
+  }
+
+  const keySource = apiKey === serverKey && !(preferClientKey && clientKey) ? "server" : "byok";
+  const requestedModel = resolveModel(body?.model, env);
+  const systemInstruction = String(body?.systemInstruction || body?.system_instruction || "")
+    .trim()
+    .slice(0, MAX_SYSTEM_CHARS);
+  const inputSteps = normalizeMessagesToSteps(body?.messages);
+
+  const candidates = [requestedModel, ...FALLBACK_MODELS.filter((m) => m !== requestedModel)];
+  let lastErr = null;
+
+  for (const candidateModel of candidates) {
+    try {
+      const out = await callSingleModel({
+        apiKey,
+        model: candidateModel,
+        systemInstruction,
+        inputSteps,
+      });
+      return {
+        ok: true,
+        reply: out.reply,
+        model: out.model,
+        fallbackFrom: candidateModel !== requestedModel ? requestedModel : null,
+        keySource,
+        usage: out.usage,
+      };
+    } catch (err) {
+      lastErr = err;
+      // Only retry with a fallback model on temporary high demand (503) or quota/rate limit (429).
+      if (err?.status !== 503 && err?.status !== 429) {
+        throw err;
+      }
+    }
+  }
+
+  throw lastErr || createHttpError(503, "All Gemini models are temporarily unavailable. Please try again shortly.", "SERVICE_UNAVAILABLE");
 }

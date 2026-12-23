@@ -130,6 +130,7 @@ export async function sendChatMessage({
       return {
         reply: data.reply,
         model: data.model || model,
+        fallbackFrom: data.fallbackFrom || null,
         keySource: data.keySource || (cleanKey ? "byok" : "server"),
         usage: data.usage || null,
       };
