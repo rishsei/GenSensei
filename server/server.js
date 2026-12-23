@@ -19,12 +19,37 @@ import {
   getCloudProfile,
   saveCloudProfile,
 } from "./cloudStore.js";
+import { getChatStatus, runGeminiChat } from "./geminiChat.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(__dirname, "..");
 const DIST_DIR = path.join(APP_ROOT, "dist");
 const PUBLIC_DIR = path.join(APP_ROOT, "public");
 const CLOUD_LOCAL_DIR = path.join(APP_ROOT, ".local-cloud");
+
+// Load local `.env` if present (never overrides existing environment variables).
+const ENV_FILE = path.join(APP_ROOT, ".env");
+if (fs.existsSync(ENV_FILE)) {
+  try {
+    const raw = fs.readFileSync(ENV_FILE, "utf8");
+    for (const line of raw.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith("#")) continue;
+      const eq = trimmed.indexOf("=");
+      if (eq <= 0) continue;
+      const key = trimmed.slice(0, eq).trim();
+      let val = trimmed.slice(eq + 1).trim();
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1);
+      }
+      if (key && process.env[key] === undefined) {
+        process.env[key] = val;
+      }
+    }
+  } catch {
+    // Ignore unreadable .env
+  }
+}
 
 function parseCliArgs(argv) {
   let port = process.env.PORT !== undefined ? Number(process.env.PORT) : 3000;
@@ -186,6 +211,21 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, await saveCloudProfile(authHeader, body?.profile || body, cloudOpts));
       }
       return sendJson(res, 405, { error: "Method not allowed" });
+    } catch (err) {
+      return sendJson(res, err.status || 400, { error: err.message, code: err.code });
+    }
+  }
+
+  if (pathname === "/api/chat") {
+    if (req.method === "GET" && url.searchParams.get("ping") === "1") {
+      return sendJson(res, 200, getChatStatus());
+    }
+    if (req.method !== "POST") {
+      return sendJson(res, 405, { error: "Method not allowed" });
+    }
+    try {
+      const body = await readJsonBody(req);
+      return sendJson(res, 200, await runGeminiChat({ body, headers: req.headers }));
     } catch (err) {
       return sendJson(res, err.status || 400, { error: err.message, code: err.code });
     }

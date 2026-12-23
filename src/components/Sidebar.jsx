@@ -20,6 +20,7 @@ import {
   Edit3,
   HelpCircle,
   Cloud,
+  Sparkles,
 } from "lucide-react";
 
 export default function Sidebar({
@@ -71,6 +72,7 @@ export default function Sidebar({
         { id: "advisor", label: "Boss & Endgame Advisor", icon: Swords, badge: encCount },
         { id: "dps", label: "Team DPS Calculator", icon: Flame, badge: null },
         { id: "farming", label: "Farming & Resin", icon: CalendarClock, badge: null },
+        { id: "chat", label: "AI Sensei Chat", icon: Sparkles, badge: "AI" },
       ],
     },
     {

@@ -16,8 +16,10 @@ import DamageSandbox from "./components/DamageSandbox.jsx";
 import CharacterModal from "./components/CharacterModal.jsx";
 import ShareModal from "./components/ShareModal.jsx";
 import CloudLoginModal from "./components/CloudLoginModal.jsx";
+import SenseiChatbot from "./components/SenseiChatbot.jsx";
 import HowToUsePage, { WelcomeHowToModal, CreditsModal } from "./components/HowToUsePage.jsx";
 import LoadingScreen from "./components/LoadingScreen.jsx";
+import { Sparkles } from "lucide-react";
 import { CelestiaBackdrop } from "./components/CelestiaDecor.jsx";
 import {
   decodeShareToken,
@@ -58,6 +60,7 @@ export default function App() {
   const [showCreditsModal, setShowCreditsModal] = useState(false);
   const [cloudSession, setCloudSession] = useState(() => getCloudSession());
   const [showCloudModal, setShowCloudModal] = useState(false);
+  const [showChatDrawer, setShowChatDrawer] = useState(false);
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [showWelcomePrompt, setShowWelcomePrompt] = useState(() => {
     try {
@@ -524,6 +527,15 @@ export default function App() {
                 onUpdatePrefs={handleUpdatePrefs}
               />
             )}
+            {activeTab === "chat" && (
+              <SenseiChatbot
+                mode="page"
+                gameData={gameData}
+                userProfile={userProfile}
+                profileState={profileState}
+                onOpenChar={openCharacterModal}
+              />
+            )}
             {activeTab === "roster" && (
               <RosterManager
                 gameData={gameData}
@@ -597,6 +609,38 @@ export default function App() {
             onClose={() => setShowCreditsModal(false)}
             onOpenGuide={() => setActiveTab("guide")}
           />
+        )}
+
+        {activeTab !== "chat" && !showChatDrawer && (
+          <button
+            type="button"
+            className="sensei-fab"
+            onClick={() => setShowChatDrawer(true)}
+            title="Open AI Sensei Chatbot (has full context of your roster & builds)"
+            aria-label="Open AI Sensei Chatbot"
+          >
+            <Sparkles size={16} />
+            <span>Ask Sensei</span>
+          </button>
+        )}
+
+        {activeTab !== "chat" && showChatDrawer && (
+          <div className="sensei-drawer-overlay" onClick={() => setShowChatDrawer(false)}>
+            <div className="sensei-drawer" onClick={(e) => e.stopPropagation()}>
+              <SenseiChatbot
+                mode="drawer"
+                gameData={gameData}
+                userProfile={userProfile}
+                profileState={profileState}
+                onOpenChar={openCharacterModal}
+                onExpandToPage={() => {
+                  setShowChatDrawer(false);
+                  setActiveTab("chat");
+                }}
+                onCloseDrawer={() => setShowChatDrawer(false)}
+              />
+            </div>
+          </div>
         )}
 
         {showCloudModal && (

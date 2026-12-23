@@ -28,6 +28,11 @@ npm run dev
 ## Deploy Online & Share With Friends
 Note: `public/data/game_data.json` (~12 MB) and `public/images/` (~110 MB across 1,693 compressed WebP/SVG/PNG assets) fit cleanly within all major static/edge limits.
 
+### Optional AI Sensei Chatbot (Gemini API — `/api/chat`)
+Open **AI Sensei Chat** in the sidebar (or click **Ask Sensei** in the bottom-right corner on any tab) to chat with Gemini using live context of your full roster, equipped builds, spare weapons/artifacts, materials, whitelist/blacklist/wishlist, pull budget, and relevant GenSensei boss/team guides.
+- **Server-side (Recommended):** Copy `.env.example` to `.env` (or add `GEMINI_API_KEY` in Vercel/Netlify/Cloudflare/Render environment variables). Optional `GEMINI_MODEL` defaults to `gemini-helium`.
+- **Visitor Bring-Your-Own-Key (Optional):** If no server key is set, visitors can paste their own free Google AI Studio key inside **AI Sensei Chat → Settings** (stored locally in their browser only).
+
 ### Optional Cloud Save Login (Username + PIN on Vercel)
 Visitors automatically save locally in IndexedDB, **or** can click **Sign In** in the sidebar to save their Roster, Whitelist, Blacklist, and Wishlist under a personal **Username + PIN** across Incognito sessions & devices (`/api/cloud-auth` + `/api/cloud-profile`):
 - **Vercel:** Connect an **Upstash Redis / Vercel KV** store in *Vercel Project -> Storage -> Connect Store* (`KV_REST_API_URL` and `KV_REST_API_TOKEN` are injected automatically — optional `GENSENSEI_AUTH_SECRET` supported).
